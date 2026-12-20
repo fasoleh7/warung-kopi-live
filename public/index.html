@@ -330,8 +330,8 @@
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
   <script type="module">
-    import { GLTFLoader } from "./vendor/GLTFLoader.js";
-    import { MeshoptDecoder } from "./vendor/meshopt_decoder.module.js";
+    import { GLTFLoader } from "./vendor/GLTFLoader.js?v=2";
+    import { MeshoptDecoder } from "./vendor/meshopt_decoder.module.js?v=2";
     window.GLTFLoader = GLTFLoader;
     window.MeshoptDecoder = MeshoptDecoder;
     window.dispatchEvent(new Event("gltfloaderready"));
