@@ -110,6 +110,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
     const fileName = path.basename(filePath).toLowerCase();
     if (fileName === 'index.html' || fileName === 'controller.html') {
       res.setHeader('Cache-Control', 'no-cache');
+    } else if (path.extname(filePath).toLowerCase() === '.glb') {
+      res.setHeader('Cache-Control', 'no-cache');
     } else if (fileName === 'three.min.js') {
       res.setHeader('Cache-Control', 'public, max-age=604800');
     } else {
@@ -425,7 +427,7 @@ function connectTikTokLive(username, force = false) {
       data?.nickname ||
       data?.user?.displayId ||
       username;
-    io.emit('viewerJoined', { username, displayName });
+    io.emit('viewerJoined', { username, displayName, hasQueue: serverQueue.length > 0 });
   };
 
   const handleGift = (data) => {

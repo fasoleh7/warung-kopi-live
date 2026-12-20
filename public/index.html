@@ -330,8 +330,8 @@
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
   <script type="module">
-    import { GLTFLoader } from "./vendor/GLTFLoader.js?v=2";
-    import { MeshoptDecoder } from "./vendor/meshopt_decoder.module.js?v=2";
+    import { GLTFLoader } from "./vendor/GLTFLoader.js?v=3";
+    import { MeshoptDecoder } from "./vendor/meshopt_decoder.module.js?v=3";
     window.GLTFLoader = GLTFLoader;
     window.MeshoptDecoder = MeshoptDecoder;
     window.dispatchEvent(new Event("gltfloaderready"));
@@ -419,14 +419,15 @@
     function normalizeLoadedModel(model, targetHeight) {
       const box = new THREE.Box3().setFromObject(model);
       const size = box.getSize(new THREE.Vector3());
-      const height = Math.max(size.y, 0.001);
-      model.scale.multiplyScalar(targetHeight / height);
+      const height = Math.max(size.y, size.x, size.z, 0.001);
+      const scale = Math.min(targetHeight / Math.max(size.y, 0.001), targetHeight / height);
+      model.scale.multiplyScalar(scale);
       model.updateMatrixWorld(true);
-      const scaledBox = new THREE.Box3().setFromObject(model);
-      const center = scaledBox.getCenter(new THREE.Vector3());
+      const normalizedBox = new THREE.Box3().setFromObject(model);
+      const center = normalizedBox.getCenter(new THREE.Vector3());
       model.position.x -= center.x;
       model.position.z -= center.z;
-      model.position.y -= scaledBox.min.y;
+      model.position.y -= normalizedBox.min.y;
     }
 
     async function loadGLB(path, targetHeight) {
@@ -434,7 +435,10 @@
       return new Promise((resolve, reject) => {
         const loader = new window.GLTFLoader();
         if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
-        loader.load(path, (gltf) => {
+        loader.load(`${path}?v=4`, (gltf) => {
+          const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+          const rawSize = rawBox.getSize(new THREE.Vector3());
+          if (rawSize.z > rawSize.y * 1.2) gltf.scene.rotation.x = -Math.PI / 2;
           normalizeLoadedModel(gltf.scene, targetHeight);
           resolve(gltf);
         }, undefined, reject);
@@ -1273,7 +1277,7 @@
       keeper.traverse((object) => {
         if (object !== keeper && object.isMesh) object.visible = false;
       });
-      gltf.scene.rotation.y = Math.PI;
+      gltf.scene.rotation.y = 0;
       keeper.add(gltf.scene);
       if (gltf.animations?.length) {
         const mixer = gltf.scene.__mixer = new THREE.AnimationMixer(gltf.scene);
@@ -1451,7 +1455,12 @@
 
     async function attachQueueGLB(group, slotIndex) {
       const modelNumber = (slotIndex % 4) + 1;
-      const gltf = await loadGLB(`/assets/karakter/${modelNumber}.glb`, 2.15);
+      if (modelNumber >= 3) {
+        console.warn(`[GLB] ${modelNumber}.glb berpose rebah; memakai karakter prosedural sebagai fallback`);
+        return;
+      }
+      const gltf = await loadGLB(`/assets/karakter/${modelNumber}.glb`, 1.65);
+      gltf.scene.rotation.y = 0;
       group.traverse((object) => {
         if (object.isMesh) object.visible = false;
       });
@@ -1705,7 +1714,8 @@
 
     setInterval(triggerIdleGuardInteraction, 10_000);
 
-    socket.on('viewerJoined', ({ username, displayName } = {}) => {
+    socket.on('viewerJoined', ({ username, displayName, hasQueue } = {}) => {
+      if (hasQueue || previousQueueCount > 0 || visibleQueue.length > 0 || servingId) return;
       const name = cleanSpeechText(displayName || username || 'penonton baru');
       keeperIdleInteractionUntil = Date.now() + 4_000;
       const line = `Halo ${name}, selamat datang. Silakan tulis pesanan kamu di komentar ya!`;
