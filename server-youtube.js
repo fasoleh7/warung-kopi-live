@@ -3,6 +3,8 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { LiveChat } = require('youtube-chat');
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
+let ytSearch = null;
+try { ytSearch = require('yt-search'); } catch { console.warn('[MUSIK] Paket yt-search belum tersedia'); }
 
 const app = express();
 const server = http.createServer(app);
@@ -82,6 +84,87 @@ function parseSuperChatToCoins(superchat) {
   return Math.max(5, Math.round((val / 100) * 15));
 }
 
+// ===== Request musik: "!play judul" =====
+const MUSIC_MAX_QUEUE = 15;
+const MUSIC_PER_USER = 2;
+const MUSIC_MAX_SECONDS = 420;
+let musicEnabled = true;
+let musicVolume = 35;
+let musicNow = null;
+let musicQueue = [];
+const musicPendingRequests = new Map();
+
+function musicState() {
+  return { enabled: musicEnabled, volume: musicVolume, now: musicNow, queue: musicQueue.slice(0, 8), total: musicQueue.length };
+}
+
+function syncMusic() {
+  io.emit('musicSync', musicState());
+}
+
+function playNextSong() {
+  musicNow = musicEnabled ? (musicQueue.shift() || null) : null;
+  syncMusic();
+}
+
+function musicToast(text) {
+  io.emit('remoteControl', { action: 'toast', text });
+}
+
+async function requestSong(user, display, query) {
+  query = String(query || '').trim().slice(0, 80);
+  if (!query || !musicEnabled) return;
+  if (!ytSearch) { musicToast('🎵 Fitur musik belum aktif (npm i yt-search)'); return; }
+  if (musicQueue.length >= MUSIC_MAX_QUEUE) { musicToast('🎵 Antrean musik penuh, coba lagi nanti'); return; }
+  const pendingCount = musicPendingRequests.get(user) || 0;
+  if (musicQueue.filter((song) => song.user === user).length + pendingCount >= MUSIC_PER_USER) {
+    musicToast(`🎵 @${user} maksimal ${MUSIC_PER_USER} lagu di antrean`);
+    return;
+  }
+  musicPendingRequests.set(user, pendingCount + 1);
+  try {
+    const result = await ytSearch(query);
+    const video = (result.videos || []).find((v) => v.seconds > 0 && v.seconds <= MUSIC_MAX_SECONDS);
+    if (!video) { musicToast(`🎵 Lagu "${query.slice(0, 30)}" tidak ketemu / terlalu panjang`); return; }
+    musicQueue.push({
+      uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      videoId: video.videoId,
+      title: String(video.title).slice(0, 70),
+      user,
+      by: display || user,
+      seconds: video.seconds
+    });
+    musicToast(`🎵 @${user} request: ${String(video.title).slice(0, 40)}`);
+    if (!musicNow) playNextSong();
+    else syncMusic();
+  } catch (err) {
+    console.warn('[MUSIK] Gagal mencari lagu:', err.message);
+  } finally {
+    const remaining = (musicPendingRequests.get(user) || 1) - 1;
+    if (remaining > 0) musicPendingRequests.set(user, remaining);
+    else musicPendingRequests.delete(user);
+  }
+}
+
+io.on('connection', (socket) => {
+  socket.on('musicEnded', ({ uid } = {}) => {
+    if (musicNow && musicNow.uid === uid) playNextSong();
+  });
+  socket.on('musicControl', ({ action, value } = {}) => {
+    if (action === 'skip') playNextSong();
+    else if (action === 'clear') { musicQueue = []; syncMusic(); }
+    else if (action === 'toggle') {
+      musicEnabled = !musicEnabled;
+      if (musicEnabled) playNextSong();
+      else { musicNow = null; syncMusic(); }
+    } else if (action === 'volume') {
+      musicVolume = Math.max(0, Math.min(100, Number(value) || 0));
+      syncMusic();
+    } else if (action === 'simulate') requestSong('tester', 'tester', value || 'lofi hip hop');
+  });
+  socket.emit('musicSync', musicState());
+});
+
 // Koneksi ke YouTube Live Chat
 if (!YOUTUBE_LIVE_ID || YOUTUBE_LIVE_ID.startsWith('GANTI_DENGAN')) {
   console.error('YOUTUBE_LIVE_ID belum dikonfigurasi. Jalankan dengan YOUTUBE_LIVE_ID=<video-id> npm run start:youtube');
@@ -107,6 +190,12 @@ liveChat.on('chat', (chatItem) => {
     .map(m => m.text || m.emojiText || '')
     .join('')
     .trim();
+
+  const songMatch = String(messageText).trim().match(/^!(?:play|lagu|req)\s+(.{1,80})/i);
+  if (songMatch) {
+    requestSong(username, username, songMatch[1]);
+    return;
+  }
 
   // 1. Jika SUPER CHAT / SUPER STICKER (dianggap Gift VIP!)
   if (chatItem.superchat) {
