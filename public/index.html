@@ -304,6 +304,20 @@
     }
     .orbit-hint.hide { opacity: 0; transform: translateX(-50%) translateY(10px); }
     html.obs-mode .orbit-hint { display: none; }
+    #fullscreen-toggle {
+      position: fixed;
+      right: calc(12px + env(safe-area-inset-right, 0px));
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      z-index: 50;
+      border: 1px solid rgba(255,255,255,.28);
+      border-radius: 999px;
+      background: rgba(8,13,24,.82);
+      color: #fff;
+      padding: 10px 14px;
+      font: 800 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      backdrop-filter: blur(12px);
+    }
+    html.fullscreen-immersive #fullscreen-toggle { opacity: .72; }
     @keyframes hintFloat { 50% { margin-bottom: 6px; } }
     @media (orientation: portrait) {
       .hud-top { top: calc(env(safe-area-inset-top, 0px) + 1.1vh) !important; }
@@ -312,10 +326,19 @@
       .liquid-glass { background: rgba(13, 19, 32, 0.84) !important; }
     }
   </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+  <script type="module">
+    import { GLTFLoader } from "./vendor/GLTFLoader.js";
+    window.GLTFLoader = GLTFLoader;
+    window.dispatchEvent(new Event("gltfloaderready"));
+  </script>
 </head>
 <body>
   <div id="canvas-container"></div>
   <div id="orbit-hint" class="orbit-hint">👆 Geser = putar • Cubit = zoom • Tap karakter</div>
+  <button id="fullscreen-toggle" type="button" aria-label="Buka layar penuh">⛶ Fullscreen</button>
 
   <div class="hud-top">
     <div class="brand-card liquid-glass">
@@ -386,6 +409,34 @@
     console.info = () => {};
     console.debug = () => {};
 
+    const gltfLoaderReady = window.GLTFLoader
+      ? Promise.resolve()
+      : new Promise((resolve) => window.addEventListener('gltfloaderready', resolve, { once: true }));
+    const gltfMixers = [];
+
+    function normalizeLoadedModel(model, targetHeight) {
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const height = Math.max(size.y, 0.001);
+      model.scale.multiplyScalar(targetHeight / height);
+      model.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(model);
+      const center = scaledBox.getCenter(new THREE.Vector3());
+      model.position.x -= center.x;
+      model.position.z -= center.z;
+      model.position.y -= scaledBox.min.y;
+    }
+
+    async function loadGLB(path, targetHeight) {
+      await gltfLoaderReady;
+      return new Promise((resolve, reject) => {
+        new window.GLTFLoader().load(path, (gltf) => {
+          normalizeLoadedModel(gltf.scene, targetHeight);
+          resolve(gltf);
+        }, undefined, reject);
+      });
+    }
+
     if (new URLSearchParams(location.search).has('obs')) {
       document.documentElement.classList.add('obs-mode');
     }
@@ -406,6 +457,37 @@
     };
     document.addEventListener('pointerdown', unlockAudio, { once: true });
     document.addEventListener('keydown', unlockAudio, { once: true });
+
+    const fullscreenToggle = document.getElementById('fullscreen-toggle');
+    function updateFullscreenButton() {
+      const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      fullscreenToggle.textContent = active ? '✕ Keluar' : '⛶ Fullscreen';
+      document.documentElement.classList.toggle('fullscreen-immersive', active);
+    }
+    fullscreenToggle.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } else {
+          const root = document.documentElement;
+          if (root.requestFullscreen) await root.requestFullscreen();
+          else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+          else {
+            document.documentElement.classList.add('fullscreen-immersive');
+            window.scrollTo(0, 1);
+          }
+        }
+      } catch {
+        document.documentElement.classList.add('fullscreen-immersive');
+        window.scrollTo(0, 1);
+      }
+      updateFullscreenButton();
+    });
+    document.addEventListener('fullscreenchange', updateFullscreenButton);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+    window.addEventListener('orientationchange', () => setTimeout(() => window.scrollTo(0, 1), 100));
+    updateFullscreenButton();
 
     let speechQueue = Promise.resolve();
     let speechGen = 0;
@@ -1183,6 +1265,18 @@
     keeper.add(kSmile);
     keeper.position.set(1.65, 0, -1.05);
     scene.add(keeper);
+    loadGLB('/assets/karakter/Penjagawarung.glb', 2.7).then((gltf) => {
+      keeper.traverse((object) => {
+        if (object !== keeper && object.isMesh) object.visible = false;
+      });
+      gltf.scene.rotation.y = Math.PI;
+      keeper.add(gltf.scene);
+      if (gltf.animations?.length) {
+        const mixer = gltf.scene.__mixer = new THREE.AnimationMixer(gltf.scene);
+        mixer.clipAction(gltf.animations[0]).play();
+        gltfMixers.push(mixer);
+      }
+    }).catch((err) => console.warn('[GLB] Penjaga gagal dimuat:', err?.message || err));
     let keeperIdleInteractionUntil = 0;
 
     const busker = new THREE.Group();
@@ -1351,6 +1445,20 @@
     const SHIRT_PALETTE = [0xfacc15, 0x3b82f6, 0x10b981, 0xec4899, 0x8b5cf6, 0xf97316];
     const characterMeshes = new Map();
 
+    async function attachQueueGLB(group, slotIndex) {
+      const modelNumber = (slotIndex % 4) + 1;
+      const gltf = await loadGLB(`/assets/karakter/${modelNumber}.glb`, 2.15);
+      group.traverse((object) => {
+        if (object.isMesh) object.visible = false;
+      });
+      group.add(gltf.scene);
+      if (gltf.animations?.length) {
+        const mixer = new THREE.AnimationMixer(gltf.scene);
+        mixer.clipAction(gltf.animations[0]).play();
+        gltfMixers.push(mixer);
+      }
+    }
+
     function spawnOrUpdateCharacter(item, slotIndex) {
       const pos = getZigZagSlot(slotIndex);
       const opacity = getSlotOpacity(slotIndex);
@@ -1459,6 +1567,7 @@
         group.position.set(pos.x + 1.4, 0, pos.z - 2.0);
         group.rotation.y = targetRotY;
         scene.add(group);
+        attachQueueGLB(group, slotIndex).catch((err) => console.warn(`[GLB] Karakter antrean ${slotIndex + 1} gagal dimuat:`, err?.message || err));
 
         entry = {
           group, sprite, armL, armR, legL, legR, auraRing, materials,
@@ -1936,6 +2045,7 @@
       lastRenderAt = now;
       const dt = clock.getDelta();
       const t = clock.getElapsedTime();
+      gltfMixers.forEach((mixer) => mixer.update(dt));
 
       characterMeshes.forEach((entry) => {
         const dx = entry.targetX - entry.group.position.x;

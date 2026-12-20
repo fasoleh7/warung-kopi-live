@@ -15,6 +15,7 @@
     "express": "^5.3.0",
     "msedge-tts": "^2.1.1",
     "socket.io": "^4.8.4",
+    "three": "^0.160.0",
     "tiktok-live-connector": "^2.6.0",
     "youtube-chat": "^2.2.0",
     "youtube-search-api": "^2.0.1"
