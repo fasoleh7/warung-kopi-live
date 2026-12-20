@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Remote Kontroler — Warkop Malam 3D</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --glass: linear-gradient(145deg, rgba(22, 30, 48, 0.78), rgba(11, 16, 28, 0.65));
+      --border: rgba(255, 255, 255, 0.22);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #131c31 0%, #070b14 75%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .title { font-size: 16px; font-weight: 800; color: #fde68a; }
+    .status {
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: rgba(239, 68, 68, 0.25); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.4);
+    }
+    .status.online { background: rgba(16, 185, 129, 0.25); color: #a7f3d0; border-color: rgba(52, 211, 153, 0.45); }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat-label { font-size: 10px; color: rgba(255, 255, 255, 0.6); text-transform: uppercase; }
+    .stat-val { font-size: 16px; font-weight: 800; color: #7dd3fc; margin-top: 3px; }
+    .sec-title {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px;
+      color: rgba(255, 255, 255, 0.62); margin-bottom: 10px;
+    }
+    .input-row { display: flex; gap: 8px; }
+    input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 14px;
+      padding: 11px 13px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus { border-color: #38bdf8; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .gift-test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .gift-test-grid input { width: 100%; }
+    .gift-test-grid .wide { grid-column: 1 / -1; }
+    .gift-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .gift-result { margin-top: 8px; font-size: 11px; color: #a7f3d0; min-height: 14px; }
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 12px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.11);
+      cursor: pointer;
+      transition: transform 0.15s var(--spring), background 0.2s;
+    }
+    .btn:active { transform: scale(0.94); }
+    .btn-primary { background: rgba(37, 99, 235, 0.85); border-color: rgba(147, 197, 253, 0.5); }
+    .btn-toggle.on { background: rgba(16, 185, 129, 0.78); border-color: rgba(110, 231, 183, 0.5); }
+    .btn-vip { background: linear-gradient(135deg, rgba(245, 158, 11, 0.95), rgba(217, 119, 6, 0.9)); color: #111; border-color: #fde047; }
+    .btn-danger { background: rgba(239, 68, 68, 0.28); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+    .queue-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .q-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .q-user { font-weight: 700; color: #fde68a; }
+    .q-msg { color: rgba(255, 255, 255, 0.78); max-width: 62%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="header">
+        <div class="title">🎛️ Remote Warkop 3D</div>
+        <div id="status-pill" class="status">OFFLINE</div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Antrean</div>
+          <div id="stat-queue" class="stat-val">0 / 256</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Terjual</div>
+          <div id="stat-served" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tap Layar</div>
+          <div id="stat-tap" class="stat-val">0 / 500</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Target Akun TikTok Live</div>
+      <div class="input-row">
+        <input id="target-input" type="text" placeholder="username_tiktok" />
+        <button id="btn-set-target" class="btn btn-primary">🔄 Hubungkan</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Suara Overlay di PC</div>
+      <div class="grid-2">
+        <button id="btn-tts" class="btn btn-toggle on">🗣️ TTS: ON</button>
+        <button id="btn-sfx" class="btn btn-toggle on">🔔 SFX: ON</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Simulasi & Kontrol Cepat</div>
+      <div class="grid-2">
+        <button id="btn-sim-chat" class="btn">+ Komen Tes</button>
+        <button id="btn-sim-gift" class="btn btn-vip">👑 Gift VIP</button>
+        <button id="btn-sim-tap" class="btn">❤️ +125 Tap</button>
+        <button id="btn-reset-top" class="btn btn-danger">🏆 Reset Top Sultan</button>
+        <button id="btn-reset" class="btn btn-danger">↺ Reset Sesi</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Tes Gift Combo (Tanpa Koin)</div>
+      <div class="gift-presets">
+        <button id="preset-100x5" class="btn">100x @ 5 koin = 500</button>
+        <button id="preset-100x1" class="btn">100x @ 1 koin = 100</button>
+      </div>
+      <div class="gift-test-grid">
+        <input id="gift-test-user" type="text" value="test_gifter" placeholder="Username" />
+        <input id="gift-test-name" type="text" value="Gift Test" placeholder="Nama gift" />
+        <input id="gift-test-count" type="number" min="1" max="1000" value="100" placeholder="Jumlah combo" />
+        <input id="gift-test-diamond" type="number" min="1" max="10000" value="5" placeholder="Koin per gift" />
+        <button id="btn-test-gift" class="btn btn-vip wide">Kirim Payload Gift Tes</button>
+      </div>
+      <div id="gift-test-result" class="gift-result"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Antrean Saat Ini</div>
+      <div id="queue-list" class="queue-preview">
+        <div class="q-item"><span class="q-msg">Belum ada antrean...</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let ttsOn = true;
+    let sfxOn = true;
+    let simCounter = 1;
+
+    socket.on('tiktokStatus', ({ connected, username, message }) => {
+      const pill = document.getElementById('status-pill');
+      if (username && !document.getElementById('target-input').value) {
+        document.getElementById('target-input').value = username;
+      }
+      if (connected) {
+        pill.className = 'status online';
+        pill.textContent = `LIVE @${username}`;
+      } else {
+        pill.className = 'status';
+        pill.textContent = message || 'OFFLINE';
+      }
+    });
+
+    socket.on('queueSync', ({ total, max, servedCount, tapProgress, tapTarget, visibleQueue }) => {
+      document.getElementById('stat-queue').textContent = `${total} / ${max}`;
+      document.getElementById('stat-served').textContent = servedCount || 0;
+      document.getElementById('stat-tap').textContent = `${tapProgress || 0} / ${tapTarget || 500}`;
+
+      const listEl = document.getElementById('queue-list');
+      if (!visibleQueue || visibleQueue.length === 0) {
+        listEl.innerHTML = `<div class="q-item"><span class="q-msg">Belum ada antrean...</span></div>`;
+      } else {
+        listEl.innerHTML = visibleQueue.map((item, idx) =>
+          `<div class="q-item">
+            <span class="q-user">#${idx + 1} ${item.isVip ? '👑 ' : ''}@${item.username}</span>
+            <span class="q-msg">${item.comment}</span>
+          </div>`
+        ).join('');
+      }
+    });
+
+    const btnSetTarget = document.getElementById('btn-set-target');
+    let targetCooldownTimer = null;
+    let targetCooldownUntil = 0;
+
+    function updateTargetCooldown() {
+      const remaining = Math.max(0, Math.ceil((targetCooldownUntil - Date.now()) / 1000));
+      if (remaining > 0) {
+        btnSetTarget.disabled = true;
+        btnSetTarget.textContent = `Tunggu ${remaining}s`;
+        return;
+      }
+      btnSetTarget.disabled = false;
+      btnSetTarget.textContent = '🔄 Hubungkan';
+      if (targetCooldownTimer) {
+        clearInterval(targetCooldownTimer);
+        targetCooldownTimer = null;
+      }
+    }
+
+    function startTargetCooldown(seconds = 30) {
+      targetCooldownUntil = Date.now() + seconds * 1000;
+      if (targetCooldownTimer) clearInterval(targetCooldownTimer);
+      updateTargetCooldown();
+      targetCooldownTimer = setInterval(updateTargetCooldown, 250);
+    }
+
+    btnSetTarget.onclick = async () => {
+      if (Date.now() < targetCooldownUntil) return;
+      const username = document.getElementById('target-input').value.trim();
+      if (!username) return;
+      btnSetTarget.disabled = true;
+      btnSetTarget.textContent = 'Menghubungkan...';
+      try {
+        await fetch('/api/target', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username })
+        });
+      } finally {
+        startTargetCooldown(30);
+      }
+    };
+
+    const btnTts = document.getElementById('btn-tts');
+    btnTts.onclick = () => {
+      ttsOn = !ttsOn;
+      btnTts.classList.toggle('on', ttsOn);
+      btnTts.textContent = ttsOn ? '🗣️ TTS: ON' : '🔇 TTS: OFF';
+      socket.emit('remoteControl', { action: 'setTts', enabled: ttsOn });
+    };
+
+    const btnSfx = document.getElementById('btn-sfx');
+    btnSfx.onclick = () => {
+      sfxOn = !sfxOn;
+      btnSfx.classList.toggle('on', sfxOn);
+      btnSfx.textContent = sfxOn ? '🔔 SFX: ON' : '🔕 SFX: OFF';
+      socket.emit('remoteControl', { action: 'setSfx', enabled: sfxOn });
+    };
+
+    document.getElementById('btn-sim-chat').onclick = () => {
+      const testUsers = ['budi_kopi', 'siti_ngantuk', 'agus_kopi', 'rina_live', 'dimas_pro', 'putri_yt', 'rizky_99', 'nadia_shop'];
+      const sampleOrders = ['Bang pesan kopi!', 'Indomie telor bang!', 'Es teh jumbo!', 'Hadir ramein live!', 'Mendoan hangat satu!'];
+      const user = testUsers[simCounter % testUsers.length];
+      const comment = sampleOrders[simCounter % sampleOrders.length];
+      simCounter++;
+      socket.emit('simulateOrder', { username: user, comment, isVip: false });
+    };
+
+    document.getElementById('btn-sim-gift').onclick = () => {
+      const sultans = ['budi_kopi', 'siti_ngantuk', 'sultan_brebes', 'king_nocis'];
+      const user = sultans[Math.floor(Math.random() * sultans.length)];
+      const coins = [1, 10, 50, 100][Math.floor(Math.random() * 4)];
+      socket.emit('simulateOrder', {
+        username: user,
+        comment: 'Kirim Mawar!',
+        isVip: true,
+        giftName: coins >= 100 ? 'Paus Sultan' : (coins >= 50 ? 'Mahkota Emas' : 'Mawar'),
+        giftValue: coins
+      });
+    };
+
+    document.getElementById('btn-sim-tap').onclick = () => {
+      socket.emit('simulateTaps', 125);
+    };
+
+    const giftCountInput = document.getElementById('gift-test-count');
+    const giftDiamondInput = document.getElementById('gift-test-diamond');
+    const giftTestButton = document.getElementById('btn-test-gift');
+    let giftTestSending = false;
+
+    const setGiftPreset = (diamondCount) => {
+      giftCountInput.value = '100';
+      giftDiamondInput.value = String(diamondCount);
+      document.getElementById('gift-test-result').textContent =
+        `Preset dipilih: 100×${diamondCount} = ${100 * diamondCount} koin`;
+    };
+
+    document.getElementById('preset-100x5').onclick = () => setGiftPreset(5);
+    document.getElementById('preset-100x1').onclick = () => setGiftPreset(1);
+
+    giftTestButton.onclick = () => {
+      if (giftTestSending) return;
+      const repeatCount = Math.max(1, Math.min(1000, Number(giftCountInput.value) || 1));
+      const diamondCount = Math.max(1, Math.min(10000, Number(giftDiamondInput.value) || 1));
+      giftCountInput.value = String(repeatCount);
+      giftDiamondInput.value = String(diamondCount);
+      const username = document.getElementById('gift-test-user').value.trim() || 'test_gifter';
+      const giftName = document.getElementById('gift-test-name').value.trim() || 'Gift Test';
+      socket.emit('simulateGift', { username, giftName, repeatCount, diamondCount });
+      document.getElementById('gift-test-result').textContent =
+        `Dikirim: ${repeatCount}x ${giftName} × ${diamondCount} koin = ${repeatCount * diamondCount} total`;
+      giftTestSending = true;
+      giftTestButton.disabled = true;
+      setTimeout(() => {
+        giftTestSending = false;
+        giftTestButton.disabled = false;
+      }, 500);
+    };
+
+    document.getElementById('btn-reset').onclick = () => {
+      socket.emit('resetSession');
+      socket.emit('remoteControl', { action: 'toast', text: '↺ Antrean & Statistik Sesi Direset' });
+    };
+
+    document.getElementById('btn-reset-top').onclick = () => {
+      if (!window.confirm('Reset Top Sultan? Daftar poin/coin VIP akan dikosongkan.')) return;
+      socket.emit('resetTopSultans', (result) => {
+        if (result?.ok) {
+          window.alert('Top Sultan berhasil direset.');
+        } else {
+          window.alert('Top Sultan gagal direset.');
+        }
+      });
+    };
+  </script>
+</body>
+</html>

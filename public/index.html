@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Warkop Malam v2.7 — Live Stage</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --glass-dark: linear-gradient(145deg, rgba(16, 22, 36, 0.68), rgba(9, 13, 22, 0.48));
+      --glass-border: rgba(255, 255, 255, 0.28);
+      --glass-specular: inset 0 1px 1px rgba(255, 255, 255, 0.55), inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+      --glass-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #080c16;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    html.obs-mode .liquid-glass,
+    html.obs-mode .gacha-card,
+    html.obs-mode .overtake-toast {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: rgba(16, 22, 36, 0.92);
+    }
+    html.obs-mode .gacha-card { background: rgba(16, 22, 36, 0.96); }
+    html.obs-mode .overtake-toast { background: rgba(16, 22, 36, 0.96); }
+    @media (orientation: portrait) and (max-aspect-ratio: 10 / 16) {
+      .hud-top {
+        top: 1.2vh;
+        left: 2vw;
+        right: 2vw;
+        gap: 1.5vw;
+      }
+      .brand-card {
+        max-width: 68%;
+        padding: 0.8vh 2.2vw;
+        border-radius: 15px;
+      }
+      .brand-sub { font-size: clamp(8px, 2.25vw, 13px); line-height: 1.1; }
+      .guard-name-banner {
+        margin-top: 5px;
+        padding: 5px 9px;
+        font-size: clamp(10px, 3vw, 16px);
+      }
+      .right-stack { gap: 5px; max-width: 29%; }
+      .queue-card {
+        min-width: 26vw;
+        padding: 0.7vh 2vw;
+        border-radius: 14px;
+      }
+      .podium-card {
+        min-width: 27vw;
+        max-width: 29vw;
+        padding: 0.7vh 1.8vw;
+        border-radius: 14px;
+        font-size: clamp(8px, 2.2vw, 13px);
+      }
+      .notif-stack { top: 15vh; width: 96%; }
+      .active-banner { width: min(94vw, 520px); bottom: 2.5vh; }
+      .gacha-card { width: min(92vw, 520px); }
+      .hud-bottom { left: 2vw; right: 2vw; bottom: 1.5vh; gap: 5px; }
+      .gacha-card { padding: 1vh 2.5vw; gap: 2vw; }
+      .gacha-icon-wrap { width: clamp(40px, 10vw, 72px); height: clamp(40px, 10vw, 72px); }
+      .gacha-menu { font-size: clamp(11px, 3.1vw, 18px); }
+      .active-banner { padding: 0.7vh 3vw; }
+      .jackpot-ticker { font-size: clamp(8px, 2.1vw, 14px); }
+    }
+    .liquid-glass {
+      background: var(--glass-dark);
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow), var(--glass-specular);
+    }
+    .hud-top {
+      position: fixed; top: 2.2vh; left: 3.2vw; right: 3.2vw; z-index: 10;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 2vw;
+      pointer-events: none;
+    }
+    .brand-card { border-radius: 22px; padding: 1.4vh 3.2vw; max-width: 60%; }
+    .brand-header { display: flex; align-items: center; gap: 6px; }
+    .brand-title {
+      font-size: clamp(13px, 3.2vw, 34px); font-weight: 800; letter-spacing: 0.3px;
+      background: linear-gradient(180deg, #ffffff 0%, #fde68a 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .ver-badge {
+      font-size: clamp(9px, 2vw, 20px); font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.25); color: #7dd3fc;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+    }
+    .brand-sub { font-size: clamp(9.5px, 2.2vw, 22px); color: rgba(255,255,255,0.8); margin-top: 3px; line-height: 1.25; }
+    .guard-name-banner {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      margin-top: 8px;
+      padding: 7px 14px;
+      border-radius: 10px;
+      background: #f59e0b;
+      color: #fff7d6;
+      border: 2px solid rgba(253, 224, 71, 0.72);
+      box-shadow: 0 5px 14px rgba(0,0,0,0.28);
+      font-size: clamp(11px, 2.5vw, 24px);
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 2px rgba(78, 39, 0, 0.38);
+    }
+    .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      font-size: clamp(9.5px, 2.2vw, 22px); font-weight: 700;
+      background: rgba(239, 68, 68, 0.24); color: #fecaca;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+    .status-pill.online { background: rgba(16, 185, 129, 0.24); color: #a7f3d0; border-color: rgba(52, 211, 153, 0.4); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+    .served-badge {
+      font-size: clamp(9.5px, 2.2vw, 22px); font-weight: 700; color: #fde68a; background: rgba(255,255,255,0.1);
+      padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18);
+    }
+    .tap-box { margin-top: 8px; }
+    .tap-header { display: flex; justify-content: space-between; font-size: clamp(9px, 2vw, 20px); font-weight: 700; color: #fde047; margin-bottom: 4px; }
+    .tap-track { width: 100%; height: clamp(6px, 0.8vh, 12px); border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    .tap-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #fde047, #38bdf8); border-radius: 999px; transition: width 0.3s ease; }
+    .tap-fill.active { background: linear-gradient(90deg, #ef4444, #f59e0b, #fde047); box-shadow: 0 0 10px #fde047; }
+
+    .right-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+    .queue-card { border-radius: 20px; padding: 1.2vh 3vw; text-align: right; min-width: 24vw; }
+    .queue-label { font-size: clamp(8.5px, 2vw, 20px); text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.65); }
+    .queue-count { font-size: clamp(16px, 3.8vw, 40px); font-weight: 800; color: #7dd3fc; margin-top: 2px; }
+    .podium-card { border-radius: 18px; padding: 1vh 2.8vw; min-width: 30vw; font-size: clamp(10px, 2.3vw, 24px); }
+    .podium-title { font-size: clamp(8.5px, 2vw, 20px); font-weight: 800; letter-spacing: 0.8px; color: #fcd34d; margin-bottom: 4px; text-transform: uppercase; }
+    .podium-item { display: flex; justify-content: space-between; gap: 8px; color: rgba(255,255,255,0.92); margin-top: 3px; font-weight: 600; }
+    .podium-coins { color: #fde047; font-weight: 800; }
+
+    .notif-stack {
+      position: fixed; top: 18vh; left: 50%; transform: translateX(-50%); z-index: 14;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      width: 90%; pointer-events: none;
+    }
+    .overtake-toast {
+      border-radius: 999px; padding: 1vh 4vw; font-size: clamp(11px, 2.6vw, 28px); font-weight: 700; text-align: center;
+      background: linear-gradient(135deg, rgba(255,255,255,0.24), rgba(255,255,255,0.08));
+      backdrop-filter: blur(24px) saturate(200%); -webkit-backdrop-filter: blur(24px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.42), inset 0 1px 1px rgba(255,255,255,0.65);
+      opacity: 0; transform: translateY(-14px) scale(0.86); transition: all 0.36s var(--spring);
+    }
+    .overtake-toast.show { opacity: 1; transform: translateY(0) scale(1); }
+    .overtake-toast.vip { border-color: rgba(253, 224, 71, 0.78); background: linear-gradient(135deg, rgba(245, 158, 11, 0.38), rgba(180, 83, 9, 0.18)); }
+
+    .gacha-card {
+      width: 100%; border-radius: 28px; padding: 1.8vh 3.8vw; display: flex; align-items: center; gap: 3vw;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06));
+      backdrop-filter: blur(26px) saturate(200%); -webkit-backdrop-filter: blur(26px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45), inset 0 1.5px 1.5px rgba(255,255,255,0.65);
+      opacity: 0; transform: translateY(-10px) scale(0.88); transition: all 0.4s var(--spring);
+    }
+    .gacha-card.show { opacity: 1; transform: translateY(0) scale(1); }
+    .gacha-card.vip { border-color: rgba(253, 224, 71, 0.75); box-shadow: 0 18px 42px rgba(245, 158, 11, 0.32), inset 0 1.5px 1.5px rgba(254, 240, 138, 0.85); }
+    .gacha-icon-wrap {
+      width: clamp(46px, 11vw, 110px); height: clamp(46px, 11vw, 110px); border-radius: 20px; display: grid; place-items: center;
+      font-size: clamp(24px, 6vw, 60px);
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0;
+    }
+    .gacha-rarity {
+      display: inline-block; font-size: clamp(9px, 2.1vw, 22px); font-weight: 800; letter-spacing: 0.6px;
+      padding: 3px 12px; border-radius: 999px; text-transform: uppercase;
+      background: rgba(59, 130, 246, 0.55); border: 1px solid rgba(147, 197, 253, 0.5); color: #fff;
+    }
+    .gacha-rarity.VIP { background: linear-gradient(90deg, rgba(245,158,11,0.85), rgba(239,68,68,0.85)); border-color: #fde047; }
+    .gacha-rarity.CUSTOM { background: rgba(16, 185, 129, 0.65); border-color: #6ee7b7; }
+    .gacha-rarity.UNCOMMON { background: rgba(14, 165, 233, 0.65); border-color: #7dd3fc; }
+    .gacha-rarity.RARE { background: linear-gradient(90deg, #ec4899, #8b5cf6); border-color: #f9a8d4; }
+    .gacha-rarity.LEGEND { background: linear-gradient(90deg, #f59e0b, #ef4444, #a855f7); border-color: #fef08a; box-shadow: 0 0 12px rgba(253, 224, 71, 0.75); }
+    .gacha-rarity.ZONK { background: rgba(100, 116, 139, 0.55); }
+    .gacha-menu { font-size: clamp(13px, 3.2vw, 34px); font-weight: 800; margin-top: 5px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.35); }
+    .gacha-user { font-size: clamp(10.5px, 2.5vw, 26px); color: #fde68a; margin-top: 3px; font-weight: 600; }
+
+    .hud-bottom {
+      position: fixed; bottom: 2.5vh; left: 3.2vw; right: 3.2vw; z-index: 15;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      pointer-events: none;
+    }
+    .active-banner {
+      border-radius: 22px; padding: 1.2vh 4vw; text-align: center; max-width: 94%;
+      opacity: 0; transform: translateY(8px); transition: all 0.3s var(--spring);
+      background: rgba(8, 13, 24, 0.96) !important;
+      border: 1px solid rgba(255, 255, 255, 0.48) !important;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.72), inset 0 1px 1px rgba(255,255,255,0.48) !important;
+    }
+    .active-banner.show { opacity: 1; transform: translateY(0); }
+    .active-banner .u {
+      font-size: clamp(13px, 2.8vw, 30px); font-weight: 900; color: #fff176;
+      text-shadow: 0 2px 3px #000, 0 0 8px rgba(0,0,0,0.95);
+    }
+    .active-banner .c {
+      font-size: clamp(14px, 3.1vw, 34px); color: #fff; margin-top: 3px; font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-shadow: 0 2px 3px #000, 0 0 8px rgba(0,0,0,0.95);
+    }
+    .jackpot-ticker {
+      border-radius: 999px; padding: 0.7vh 3.5vw; font-size: clamp(9.5px, 2.2vw, 24px); font-weight: 700; color: #fde68a;
+      max-width: 94%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    @media (orientation: portrait) {
+      .liquid-glass {
+        background: rgba(13, 19, 32, 0.96) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border-color: rgba(255, 255, 255, 0.38) !important;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.42) !important;
+      }
+      .hud-top {
+        top: 1.1vh !important;
+        left: 2vw !important;
+        right: 2vw !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 64%) minmax(0, 34%);
+        column-gap: 2%;
+        justify-content: initial;
+        align-items: start;
+        gap: 0 !important;
+      }
+      .brand-card {
+        width: 100% !important;
+        max-width: none !important;
+        padding: 0.8vh 2.2vw !important;
+        border-radius: 15px !important;
+        transform: translateZ(0);
+        text-rendering: geometricPrecision;
+        -webkit-font-smoothing: antialiased;
+      }
+      .brand-title { font-size: clamp(18px, 3.2vw, 34px) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); }
+      .brand-sub { font-size: clamp(11px, 2.2vw, 22px) !important; line-height: 1.15 !important; color: rgba(255,255,255,0.92) !important; }
+      .guard-name-banner {
+        margin-top: 5px !important;
+        padding: 5px 9px !important;
+        font-size: clamp(14px, 2.5vw, 24px) !important;
+      }
+      .right-stack { width: 100% !important; max-width: none !important; gap: 5px !important; align-items: stretch !important; }
+      .queue-card {
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 0.7vh 2vw !important;
+        border-radius: 14px !important;
+        text-align: center !important;
+        transform: translateZ(0);
+      }
+      .queue-label { color: rgba(255,255,255,0.82) !important; text-shadow: 0 1px 2px #000; }
+      .queue-count { color: #93ddff !important; text-shadow: 0 1px 3px #000; }
+      .podium-card {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 0.7vh 1.8vw !important;
+        border-radius: 14px !important;
+        font-size: clamp(10px, 2.3vw, 20px) !important;
+      }
+      .notif-stack { top: 15vh !important; width: 96% !important; }
+      .hud-bottom { left: 2vw !important; right: 2vw !important; bottom: 1.5vh !important; gap: 5px !important; }
+      .gacha-card {
+        width: min(92vw, 520px) !important;
+        padding: 1vh 2.5vw !important;
+        gap: 2vw !important;
+      }
+      .gacha-icon-wrap { width: clamp(40px, 10vw, 72px) !important; height: clamp(40px, 10vw, 72px) !important; }
+      .gacha-menu { font-size: clamp(11px, 3.1vw, 18px) !important; }
+      .active-banner { width: min(94vw, 520px) !important; padding: 0.7vh 3vw !important; }
+      .active-banner .u { font-size: clamp(15px, 2.8vw, 28px) !important; }
+      .active-banner .c { font-size: clamp(16px, 3.1vw, 30px) !important; }
+      .jackpot-ticker { font-size: clamp(8px, 2.1vw, 14px) !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top">
+    <div class="brand-card liquid-glass">
+      <div class="brand-header">
+        <div class="brand-title">☕ WARKOP ☕</div>
+        <span id="app-version" class="ver-badge">v2.7</span>
+      </div>
+      <div class="brand-sub">Ketik menu / Spam = Nyerobot • Gift = VIP Koin</div>
+      <div id="guard-name-banner" class="guard-name-banner">🧑‍🍳 Penjaga: Pak Budi</div>
+      <div class="meta-row">
+        <div id="status-pill" class="status-pill" style="display: none;">
+          <span class="dot"></span>
+          <span id="status-text">MENUNGGU TARGET...</span>
+        </div>
+        <div id="served-badge" class="served-badge">☕ 0 Terjual</div>
+      </div>
+      <div class="tap-box">
+        <div class="tap-header">
+          <span id="tap-label">❤️ Tap Layar: 0 / 500</span>
+          <span id="tap-bonus">Happy Hour</span>
+        </div>
+        <div class="tap-track">
+          <div id="tap-fill" class="tap-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-stack">
+      <div class="queue-card liquid-glass">
+        <div class="queue-label">ANTREAN</div>
+        <div id="queue-count" class="queue-count">0 / 96</div>
+      </div>
+
+      <div id="podium-card" class="podium-card liquid-glass" style="display:none;">
+        <div class="podium-title">🏆 Top Sultan</div>
+        <div id="podium-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notif-stack">
+    <div id="overtake-toast" class="overtake-toast">⚡ @penonton menyalip ke posisi #2!</div>
+    <div id="gacha-card" class="gacha-card">
+      <div id="gacha-icon" class="gacha-icon-wrap">🍜</div>
+      <div>
+        <span id="gacha-rarity" class="gacha-rarity">RARE</span>
+        <div id="gacha-menu" class="gacha-menu">Indomie Telor Setengah Matang</div>
+        <div id="gacha-user" class="gacha-user">@penonton</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div id="active-banner" class="active-banner liquid-glass">
+      <div id="banner-user" class="u">@penonton</div>
+      <div id="banner-comment" class="c">"Kopi item satu bang!"</div>
+    </div>
+
+    <div id="jackpot-ticker" class="jackpot-ticker liquid-glass" style="display:none;"></div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/three.min.js?v=2"></script>
+  <script>
+    console.log = () => {};
+    console.info = () => {};
+    console.debug = () => {};
+
+    if (new URLSearchParams(location.search).has('obs')) {
+      document.documentElement.classList.add('obs-mode');
+    }
+
+    let sfxEnabled = true;
+    let ttsEnabled = true;
+    let audioCtx = null;
+    let audioUnlocked = false;
+    let ttsAudio = new Audio();
+    ttsAudio.preload = 'auto';
+
+    const unlockAudio = () => {
+      if (!audioUnlocked) {
+        audioUnlocked = true;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+    };
+    document.addEventListener('pointerdown', unlockAudio, { once: true });
+    document.addEventListener('keydown', unlockAudio, { once: true });
+
+    let speechQueue = Promise.resolve();
+    let speechGen = 0;
+    let vipSpeechTimer = null;
+    let pendingVipSpeech = null;
+
+    function queueVipSpeech(username, coins) {
+      const latestCoins = Number(coins);
+      pendingVipSpeech = {
+        username: cleanSpeechText(username),
+        coins: Number.isFinite(latestCoins) ? latestCoins : 0
+      };
+      clearTimeout(vipSpeechTimer);
+      vipSpeechTimer = setTimeout(() => {
+        if (!pendingVipSpeech) return;
+        const { username: speechUsername, coins: speechCoins } = pendingVipSpeech;
+        pendingVipSpeech = null;
+        speakText(`Terima kasih banyak, ${speechUsername}. ${speechCoins} koin sudah diterima. Tunggu sebentar, saya siapin pesanan untuk kamu.`, 1.08, 'guard');
+      }, 3500);
+    }
+
+    function cleanSpeechText(str) {
+      return String(str || '')
+        .replace(/[_@]+/g, ' ')
+        .replace(/[^\p{L}\p{N}\s,.!?-]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function splitSpeechText(text, maxLength = 110) {
+      const sentences = String(text).match(/[^.!?]+[.!?]?|.+$/g) || [];
+      const chunks = [];
+      let chunk = '';
+
+      for (const sentence of sentences) {
+        const part = sentence.trim();
+        if (!part) continue;
+        if ((chunk + ' ' + part).trim().length <= maxLength) {
+          chunk = (chunk + ' ' + part).trim();
+        } else {
+          if (chunk) chunks.push(chunk);
+          if (part.length <= maxLength) {
+            chunk = part;
+          } else {
+            for (const word of part.split(/\s+/)) {
+              if ((chunk + ' ' + word).trim().length <= maxLength) {
+                chunk = (chunk + ' ' + word).trim();
+              } else {
+                if (chunk) chunks.push(chunk);
+                chunk = word;
+              }
+            }
+          }
+        }
+      }
+      if (chunk) chunks.push(chunk);
+      return chunks;
+    }
+
+    function speakText(text, rate = 1.02, speaker = 'guard') {
+      if (!ttsEnabled) return Promise.resolve();
+      const clean = cleanSpeechText(text);
+      const chunks = splitSpeechText(clean);
+      if (!chunks.length) return Promise.resolve();
+
+      const gen = speechGen;
+      const playChunk = (chunk) => new Promise((resolve) => {
+        if (!ttsEnabled || gen !== speechGen) return resolve();
+
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(fallbackTimer);
+          resolve();
+        };
+        const fallbackTimer = setTimeout(finish, 120000);
+
+        const voices = 'speechSynthesis' in window ? window.speechSynthesis.getVoices() : [];
+        const indonesianVoices = voices.filter((voice) => /^id(-|_)/i.test(voice.lang));
+        const naturalIndonesianVoice = indonesianVoices.find((voice) =>
+          /natural|premium|online/i.test(`${voice.name} ${voice.voiceURI}`)
+        );
+
+        if ('speechSynthesis' in window && naturalIndonesianVoice) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(chunk);
+          utter.lang = naturalIndonesianVoice.lang || 'id-ID';
+          utter.voice = naturalIndonesianVoice;
+          utter.rate = happyHourActive ? 1.08 : rate;
+          utter.pitch = speaker === 'guard' ? 0.92 : 1.08;
+          utter.volume = 1;
+          utter.onend = finish;
+          utter.onerror = finish;
+          window.speechSynthesis.speak(utter);
+          return;
+        }
+
+        try {
+          ttsAudio.onended = finish;
+          ttsAudio.onerror = () => {
+            if ('speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              const utter = new SpeechSynthesisUtterance(chunk);
+              utter.lang = 'id-ID';
+              utter.rate = happyHourActive ? 1.08 : rate;
+              utter.pitch = 1;
+              const voices = window.speechSynthesis.getVoices();
+              const indonesianVoices = voices.filter((voice) => /^id(-|_)/i.test(voice.lang));
+              utter.voice =
+                indonesianVoices.find((voice) => (speaker === 'customer' ? /gadis|female|wanita/i : /ardi|male|pria/i).test(`${voice.name} ${voice.voiceURI}`)) ||
+                indonesianVoices.find((voice) => /natural|premium|google/i.test(`${voice.name} ${voice.voiceURI}`)) ||
+                indonesianVoices.find((voice) => voice.localService) ||
+                indonesianVoices[0] ||
+                null;
+              utter.onend = finish;
+              utter.onerror = finish;
+              window.speechSynthesis.speak(utter);
+            } else {
+              finish();
+            }
+          };
+          ttsAudio.src = `/api/tts?q=${encodeURIComponent(chunk)}&voice=${encodeURIComponent(speaker)}`;
+          ttsAudio.playbackRate = happyHourActive ? 1.08 : rate;
+          ttsAudio.volume = 1.0;
+          ttsAudio.play().catch(() => ttsAudio.onerror());
+        } catch {
+          finish();
+        }
+      });
+
+      const playAll = async () => {
+        for (const chunk of chunks) {
+          if (!ttsEnabled || gen !== speechGen) return;
+          await playChunk(chunk);
+        }
+      };
+
+      speechQueue = speechQueue.then(playAll, playAll);
+      return speechQueue;
+    }
+
+    function playSfx(type) {
+      if (!sfxEnabled) return;
+      try {
+        if (!audioUnlocked) return;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+          return;
+        }
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'vip' || type === 'legend') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(1480, now + 0.22);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.42);
+        } else if (type === 'overtake') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        } else if (type === 'meow') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(920, now + 0.08);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.24);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1046.5, now);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        }
+      } catch {}
+    }
+
+    let buskerSongTimer = null;
+    let buskerSongStep = 0;
+    function stopBuskerSong() {
+      if (buskerSongTimer) clearInterval(buskerSongTimer);
+      buskerSongTimer = null;
+      buskerSongStep = 0;
+    }
+
+    function startBuskerSong() {
+      stopBuskerSong();
+      if (!sfxEnabled || !audioUnlocked) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+
+        const scale = [261.63, 293.66, 329.63, 392, 329.63, 293.66, 246.94, 293.66];
+        buskerSongTimer = setInterval(() => {
+          if (!audioCtx || audioCtx.state !== 'running') return;
+          const now = audioCtx.currentTime;
+          const beat = buskerSongStep % scale.length;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = beat % 4 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(scale[beat], now);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+          buskerSongStep++;
+        }, 220);
+      } catch {}
+    }
+
+    const KEYWORD_MENUS = [
+      { keys: ['kopi', 'coffee', 'item', 'hitam', 'susu'], icon: '☕', name: 'Kopi Racikan Spesial Request', rarity: 'CUSTOM' },
+      { keys: ['indomie', 'mie', 'mi', 'telor', 'rebus', 'goreng'], icon: '🍜', name: 'Indomie Telor Kornet Request', rarity: 'CUSTOM' },
+      { keys: ['roti', 'bakar', 'cokelat', 'keju'], icon: '🍞', name: 'Roti Bakar Cokelat Keju Lumer', rarity: 'CUSTOM' },
+      { keys: ['es teh', 'esteh', 'teh', 'manis', 'seger'], icon: '🧊', name: 'Es Teh Manis Jumbo Dingin', rarity: 'CUSTOM' },
+      { keys: ['pisang', 'gedang'], icon: '🍌', name: 'Pisang Goreng Pasir Keju', rarity: 'CUSTOM' },
+      { keys: ['gorengan', 'bakwan', 'tahu', 'tempe', 'mendoan'], icon: '🥟', name: 'Mendoan & Bakwan Hangat', rarity: 'CUSTOM' },
+      { keys: ['stmj', 'jahe', 'susu jahe'], icon: '🥛', name: 'STMJ Madu Hangat Malam', rarity: 'CUSTOM' },
+      { keys: ['nasi', 'kucing', 'angkringan'], icon: '🍙', name: 'Nasi Kucing Teri Sambal Request', rarity: 'CUSTOM' }
+    ];
+
+    const MENU_POOL = [
+      { icon: '☕', name: 'Kopi Hitam Tubruk Masa Depan', rarity: 'COMMON', weight: 10.0 },
+      { icon: '🧊', name: 'Es Teh Manis Jumbo Anak Rantau', rarity: 'COMMON', weight: 9.5 },
+      { icon: '🥟', name: 'Bakwan Jagung 3 Biji Plus Harapan', rarity: 'COMMON', weight: 8.5 },
+      { icon: '🍘', name: 'Tempe Mendoan Hangat Buat Healing', rarity: 'COMMON', weight: 8.5 },
+      { icon: '🥜', name: 'Kacang Rebus Sepiring Takdir', rarity: 'COMMON', weight: 7.0 },
+      { icon: '🍙', name: 'Nasi Kucing Teri Sambal Gen Z', rarity: 'COMMON', weight: 7.0 },
+      { icon: '🥤', name: 'Nutrisari Jeruk Dingin Tanpa Klaim', rarity: 'COMMON', weight: 6.5 },
+      { icon: '🍵', name: 'Teh Tawar Hangat Untuk Reset', rarity: 'COMMON', weight: 6.0 },
+      { icon: '🥠', name: 'Kerupuk Kaleng 2 Biji Mode Hemat', rarity: 'COMMON', weight: 5.5 },
+      { icon: '🍌', name: 'Pisang Goreng Biasa Tapi Gak Biasa', rarity: 'COMMON', weight: 5.0 },
+      { icon: '🍳', name: 'Telur Mata Sapi Telat Bangun', rarity: 'COMMON', weight: 4.8 },
+      { icon: '🥪', name: 'Roti Tawar Selai Obrolan Malam', rarity: 'COMMON', weight: 4.6 },
+      { icon: '🌶️', name: 'Cabe Rawit Sambal Tanpa Red Flag', rarity: 'COMMON', weight: 4.3 },
+      { icon: '🧃', name: 'Susu Kotak Deadline Besok', rarity: 'COMMON', weight: 4.1 },
+      { icon: '🍠', name: 'Ubi Rebus Manis Buat Melow', rarity: 'COMMON', weight: 3.9 },
+      { icon: '🥤', name: 'Es Cincau Santai Tapi Produktif', rarity: 'COMMON', weight: 3.7 },
+      { icon: '🍚', name: 'Nasi Putih Lauk Skip Kasbon', rarity: 'COMMON', weight: 3.5 },
+      { icon: '🥬', name: 'Lalapan Mental Health', rarity: 'COMMON', weight: 3.3 },
+      { icon: '💧', name: 'Air Putih Doang (Dompet Tipis)', rarity: 'ZONK', weight: 4.5 },
+      { icon: '🥶', name: 'Gorengan Dingin Sisa Sore', rarity: 'ZONK', weight: 3.5 },
+      { icon: '🫥', name: 'Kopi Ampas Doang (Air Habis)', rarity: 'ZONK', weight: 3.0 },
+      { icon: '🧻', name: 'Tisu Kering + Tusuk Gigi', rarity: 'ZONK', weight: 2.0 },
+      { icon: '📶', name: 'Numpang Wi-Fi Doang (Ga Jajan)', rarity: 'ZONK', weight: 2.0 },
+      { icon: '🪫', name: 'Powerbank Pinjam Tapi Balikin', rarity: 'ZONK', weight: 1.8 },
+      { icon: '🪑', name: 'Kursi Gratis Duduk Lama', rarity: 'ZONK', weight: 1.7 },
+      { icon: '📅', name: 'Janji Temu Besok Lagi', rarity: 'ZONK', weight: 1.6 },
+      { icon: '🫠', name: 'Menu Melting Lebih Dulu Dari Batin', rarity: 'ZONK', weight: 1.5 },
+      { icon: '🍜', name: 'Indomie Goreng Telor Ceplok', rarity: 'UNCOMMON', weight: 2.2 },
+      { icon: '🍲', name: 'Indomie Rebus Kari Ayam Pedas', rarity: 'UNCOMMON', weight: 2.0 },
+      { icon: '🍞', name: 'Roti Bakar Cokelat Kacang', rarity: 'UNCOMMON', weight: 1.8 },
+      { icon: '🥣', name: 'Bubur Kacang Ijo Ketan Hitam', rarity: 'UNCOMMON', weight: 1.5 },
+      { icon: '🫚', name: 'Susu Jahe Merah Hangat', rarity: 'UNCOMMON', weight: 1.3 },
+      { icon: '🍌', name: 'Pisang Bakar Cokelat Keju', rarity: 'UNCOMMON', weight: 1.2 },
+      { icon: '🍜', name: 'Indomie Rendang Jimpitan Kuwota', rarity: 'UNCOMMON', weight: 1.1 },
+      { icon: '🧋', name: 'Es Susu Kopi Dukung Suami', rarity: 'UNCOMMON', weight: 1.0 },
+      { icon: '🍕', name: 'Roti Pizza Mini Rasa Generasi Sandwich', rarity: 'UNCOMMON', weight: 0.9 },
+      { icon: '🍗', name: 'Ayam Geprek Level Ghosting', rarity: 'UNCOMMON', weight: 0.8 },
+      { icon: '🧆', name: 'Falafel Galau Tanpa Penjelasan', rarity: 'UNCOMMON', weight: 0.7 },
+      { icon: '🥔', name: 'Kentang Goreng Tarif Bucin', rarity: 'UNCOMMON', weight: 0.7 },
+      { icon: '🔥', name: 'Indomie Dok-Dok Double Telor Kornet', rarity: 'RARE', weight: 0.30 },
+      { icon: '🍫', name: 'Roti Bakar Nutella Keju Lumer', rarity: 'RARE', weight: 0.25 },
+      { icon: '🥛', name: 'STMJ Madu Kelanceng Asli', rarity: 'RARE', weight: 0.25 },
+      { icon: '🧋', name: 'Kopi Susu Gula Aren Premium', rarity: 'RARE', weight: 0.20 },
+      { icon: '🥗', name: 'Salad Gen Z Biar Dibilang Sehat', rarity: 'RARE', weight: 0.18 },
+      { icon: '🍕', name: 'Pizza Mini Bayar Pakai Skincare', rarity: 'RARE', weight: 0.16 },
+      { icon: '🍗', name: 'Ayam Rica Rica Naik Jabatan', rarity: 'RARE', weight: 0.15 },
+      { icon: '💎', name: 'Kopi Luwak Liar + Pisang Keju Emas', rarity: 'LEGEND', weight: 0.20 },
+      { icon: '🥩', name: 'Indomie Sultan Wagyu + Es Teh Sekebon', rarity: 'LEGEND', weight: 0.18 },
+      { icon: '📜', name: 'JACKPOT! Gratis Utang Kasbon Seminggu', rarity: 'LEGEND', weight: 0.12 },
+      { icon: '🏆', name: 'Paket Generasi Sandwich: Makan + THR', rarity: 'LEGEND', weight: 0.10 },
+      { icon: '🌙', name: 'Warung Overnight Bebas Galau', rarity: 'LEGEND', weight: 0.08 }
+    ];
+
+    const VIP_MENU = {
+      icon: '👑',
+      name: 'Paket Sultan: Kopi Luwak + Indomie Double + Steak!',
+      rarity: 'VIP'
+    };
+
+    let happyHourActive = false;
+    const GUARD_NAMES = ['Axel', 'Moris', 'Kael', 'Zayn', 'Raka', 'Nico', 'Jovan', 'Raven', 'Arga', 'Farel'];
+    let guardNameIndex = 0;
+    let guardSignTexture = null;
+    let guardSignContext = null;
+
+    function drawGuardSignName(guardName) {
+      if (!guardSignContext || !guardSignTexture) return;
+      const ctx = guardSignContext;
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0, 0, 1024, 192);
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(16, 16, 992, 160);
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 62px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`PENJAGA WARUNG • ${guardName}`, 512, 96);
+      guardSignTexture.needsUpdate = true;
+    }
+
+    function getRotatingGuardName() {
+      guardNameIndex = Math.floor(Date.now() / (10 * 60 * 1000)) % GUARD_NAMES.length;
+      const guardName = GUARD_NAMES[guardNameIndex];
+      const banner = document.getElementById('guard-name-banner');
+      if (banner) banner.textContent = `🧑‍🍳 Penjaga: ${guardName}`;
+      drawGuardSignName(guardName);
+      return guardName;
+    }
+
+    getRotatingGuardName();
+    setInterval(getRotatingGuardName, 30_000);
+
+    let lastPrayerPromptMinute = '';
+
+    function getPrayerStatus(now = new Date()) {
+      // Demostrasi tanpa API lokasi: atur jadwal WIB agar efek sholat tetap bisa diuji.
+      const prayerWindows = [
+        { name: 'Subuh', start: '04:20', end: '04:35' },
+        { name: 'Dzuhur', start: '12:00', end: '12:15' },
+        { name: 'Ashar', start: '15:15', end: '15:30' },
+        { name: 'Maghrib', start: '18:00', end: '18:15' },
+        { name: 'Isya', start: '19:15', end: '19:30' }
+      ];
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      return prayerWindows.find((prayer) => prayer.start <= hhmm && hhmm <= prayer.end) || null;
+    }
+
+    setInterval(() => {
+      const prayer = getPrayerStatus();
+      if (!prayer) return;
+      const minuteKey = `${prayer.name}-${new Date().getHours()}-${new Date().getMinutes()}`;
+      if (minuteKey === lastPrayerPromptMinute) return;
+      lastPrayerPromptMinute = minuteKey;
+      const guardName = getRotatingGuardName();
+      speakText(`Mohon sebentar ya, saya ${guardName}. Sudah masuk waktu ${prayer.name}, warung tutup dulu saya mau sholat. Jangan lupa sholat ya.`, 1.06, 'guard');
+    }, 30_000);
+
+    function rollWeightedMenu() {
+      const boost = happyHourActive ? 3.0 : 1.0;
+      const weighted = MENU_POOL.map((item) => ({
+        ...item,
+        effWeight: (item.rarity === 'RARE' || item.rarity === 'LEGEND') ? item.weight * boost : item.weight
+      }));
+      const totalWeight = weighted.reduce((sum, item) => sum + item.effWeight, 0);
+      let roll = Math.random() * totalWeight;
+      for (const item of weighted) {
+        if (roll < item.effWeight) return item;
+        roll -= item.effWeight;
+      }
+      return weighted[0];
+    }
+
+    function pickMenuForCustomer(customer) {
+      if (customer.isVip) return VIP_MENU;
+      const lower = customer.comment.toLowerCase();
+      for (const item of KEYWORD_MENUS) {
+        if (item.keys.some((k) => lower.includes(k))) return item;
+      }
+      return rollWeightedMenu();
+    }
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b101e);
+    scene.fog = new THREE.Fog(0x0b101e, 9.5, 24.0);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 65);
+    const isPortraitNineSixteenth = () => window.innerHeight > window.innerWidth;
+    if (isPortraitNineSixteenth()) camera.fov = 64;
+    camera.position.set(0.35, 6.2, 11.4);
+    if (isPortraitNineSixteenth()) {
+      camera.position.set(0.35, 7.0, 16.0);
+    }
+    camera.lookAt(0.15, 0.9, -1.2);
+
+    const obsMode = new URLSearchParams(location.search).has('obs');
+    const isMobileDisplay = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+    const deviceMemory = Number(navigator.deviceMemory || 4);
+    const hardwareConcurrency = Number(navigator.hardwareConcurrency || 4);
+    const constrainedMobileGpu = isMobileDisplay && (deviceMemory <= 4 || hardwareConcurrency <= 4);
+    const requestedQuality = new URLSearchParams(location.search).get('quality');
+    const getRenderPixelRatio = () => {
+      const deviceRatio = window.devicePixelRatio || 1;
+      if (obsMode) return Math.min(deviceRatio, 1);
+      if (requestedQuality === 'low') return Math.min(deviceRatio, 1.1);
+      if (isMobileDisplay) return Math.min(deviceRatio, 1.25);
+      return Math.min(deviceRatio, 1.75);
+    };
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !obsMode && !isMobileDisplay,
+      powerPreference: constrainedMobileGpu ? 'low-power' : 'high-performance'
+    });
+    renderer.setPixelRatio(getRenderPixelRatio());
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+    const textureAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+    scene.add(new THREE.AmbientLight(0xcbd5e1, 1.8));
+    scene.add(new THREE.HemisphereLight(0xe0ecff, 0x3a2d22, 1.55));
+    const stallLight = new THREE.PointLight(0xffb703, 30, 24);
+    stallLight.position.set(1.65, 2.6, 0.2);
+    scene.add(stallLight);
+
+    const dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.8);
+    dirLight.position.set(6, 10, 7);
+    scene.add(dirLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(55, 55),
+      new THREE.MeshStandardMaterial({ color: 0x1a2436, roughness: 0.92 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    function addTree(x, z, scale = 1) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
+      trunk.position.y = 0.7;
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 7), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+      leaves.position.y = 2.3;
+      g.add(trunk, leaves);
+      g.scale.setScalar(scale);
+      g.position.set(x, 0, z);
+      scene.add(g);
+    }
+    addTree(-4.4, -1.4, 1.1);
+    addTree(-4.8, -5.6, 1.0);
+    addTree(4.6, -2.0, 1.15);
+    addTree(4.8, -6.8, 0.95);
+    addTree(-0.5, -9.2, 1.05);
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4 });
+    const pole1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 6.2, 8), poleMat);
+    pole1.position.set(3.9, 3.1, -2.6);
+    const pole2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 6.2, 8), poleMat);
+    pole2.position.set(-3.9, 3.1, -4.8);
+    scene.add(pole1, pole2);
+
+    const benchGroup = new THREE.Group();
+    const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+    tableTop.position.y = 0.62;
+    const stool1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.38, 0.35), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+    stool1.position.set(-0.38, 0.19, 0.52);
+    const stool2 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.38, 0.35), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+    stool2.position.set(0.38, 0.19, 0.52);
+    benchGroup.add(tableTop, stool1, stool2);
+    benchGroup.position.set(3.55, 0, 0.85);
+    benchGroup.rotation.y = -0.35;
+    scene.add(benchGroup);
+
+    const stallGroup = new THREE.Group();
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.1, 1.35), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+    counter.position.y = 0.55;
+
+    const bannerCanvas = document.createElement('canvas');
+    bannerCanvas.width = 1024;
+    bannerCanvas.height = 320;
+    const bCtx = bannerCanvas.getContext('2d');
+    bCtx.fillStyle = '#facc15';
+    bCtx.fillRect(0, 0, 1024, 320);
+    bCtx.fillStyle = '#dc2626';
+    bCtx.fillRect(20, 20, 984, 280);
+    bCtx.fillStyle = '#fef08a';
+    bCtx.font = 'bold 84px sans-serif';
+    bCtx.textAlign = 'center';
+    bCtx.fillText('☕ WARKOP MALAM ☕', 512, 144);
+    bCtx.fillStyle = '#ffffff';
+    bCtx.font = 'bold 46px sans-serif';
+    bCtx.fillText('KOPI • INDOMIE • GORENGAN • STMJ', 512, 240);
+    const bannerTex = new THREE.CanvasTexture(bannerCanvas);
+    bannerTex.colorSpace = THREE.SRGBColorSpace;
+    bannerTex.anisotropy = textureAnisotropy;
+    const bannerMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.78, 0.84), new THREE.MeshBasicMaterial({ map: bannerTex }));
+    bannerMesh.position.set(0, 0.56, 0.69);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 1.75), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    roof.position.y = 2.75;
+
+    const guardSignCanvas = document.createElement('canvas');
+    guardSignCanvas.width = 1024;
+    guardSignCanvas.height = 192;
+    guardSignContext = guardSignCanvas.getContext('2d');
+    guardSignTexture = new THREE.CanvasTexture(guardSignCanvas);
+    guardSignTexture.colorSpace = THREE.SRGBColorSpace;
+    guardSignTexture.anisotropy = textureAnisotropy;
+    const neonSign = new THREE.Mesh(
+      new THREE.BoxGeometry(2.3, 0.32, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x451a03 })
+    );
+    neonSign.position.set(0, 3.04, 0.62);
+    const guardSignLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.22, 0.25),
+      new THREE.MeshBasicMaterial({ map: guardSignTexture })
+    );
+    guardSignLabel.position.set(0, 0, 0.071);
+    neonSign.add(guardSignLabel);
+    drawGuardSignName(getRotatingGuardName());
+
+    const pillarGeo = new THREE.BoxGeometry(0.12, 1.7, 0.12);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x451a03 });
+    [[-1.35, -0.52], [1.35, -0.52], [-1.35, 0.52], [1.35, 0.52]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(pillarGeo, pillarMat);
+      p.position.set(px, 1.9, pz);
+      stallGroup.add(p);
+    });
+
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.24, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6 }));
+    pot.position.set(-0.62, 1.22, 0.15);
+
+    const thermos = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0xec4899 }));
+    thermos.position.set(0.35, 1.31, 0.25);
+
+    const kerupukCan = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.36), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.3 }));
+    kerupukCan.position.set(0.82, 1.31, 0.22);
+
+    const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 }));
+    galon.position.set(-1.78, 0.28, 0.25);
+
+    const radioBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.16), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    radioBox.position.set(-1.12, 1.2, 0.35);
+    const eqBars = [];
+    const eqColors = [0x22c55e, 0xeab308, 0xf97316, 0xef4444];
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.04), new THREE.MeshBasicMaterial({ color: eqColors[i] }));
+      bar.position.set(-1.21 + i * 0.06, 1.34, 0.35);
+      stallGroup.add(bar);
+      eqBars.push(bar);
+    }
+
+    stallGroup.add(counter, bannerMesh, roof, neonSign, pot, thermos, kerupukCan, galon, radioBox);
+    stallGroup.position.set(1.65, 0, -0.35);
+    scene.add(stallGroup);
+
+    const catGroup = new THREE.Group();
+    const catMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+    const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), catMat);
+    catBody.scale.set(0.82, 0.72, 1.18);
+    catBody.position.y = 0.13;
+
+    const catHead = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 18), catMat);
+    catHead.scale.set(1.12, 0.96, 0.92);
+    catHead.position.set(0, 0.39, 0.16);
+
+    const earGeo = new THREE.ConeGeometry(0.065, 0.14, 5);
+    const earL = new THREE.Mesh(earGeo, catMat);
+    earL.position.set(-0.11, 0.56, 0.14);
+    earL.rotation.z = -0.18;
+    const earR = earL.clone();
+    earR.position.x = 0.11;
+    earR.rotation.z = 0.18;
+
+    const pawGeo = new THREE.SphereGeometry(0.055, 12, 8);
+    const pawL = new THREE.Mesh(pawGeo, catMat);
+    pawL.position.set(-0.11, 0.02, 0.18);
+    const pawR = pawL.clone();
+    pawR.position.x = 0.11;
+
+    const catTailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.18, -0.20),
+      new THREE.Vector3(0.13, 0.28, -0.31),
+      new THREE.Vector3(0.20, 0.47, -0.22),
+      new THREE.Vector3(0.13, 0.58, -0.10)
+    ]);
+    const catTail = new THREE.Mesh(new THREE.TubeGeometry(catTailCurve, 18, 0.035, 8, false), catMat);
+
+    const faceCanvas = document.createElement('canvas');
+    faceCanvas.width = 256;
+    faceCanvas.height = 256;
+    const faceCtx = faceCanvas.getContext('2d');
+    faceCtx.clearRect(0, 0, 256, 256);
+    faceCtx.fillStyle = '#111827';
+    faceCtx.beginPath();
+    faceCtx.ellipse(128, 138, 94, 86, 0, 0, Math.PI * 2);
+    faceCtx.fill();
+    faceCtx.beginPath();
+    faceCtx.moveTo(58, 74); faceCtx.lineTo(82, 12); faceCtx.lineTo(102, 72); faceCtx.closePath(); faceCtx.fill();
+    faceCtx.beginPath();
+    faceCtx.moveTo(198, 74); faceCtx.lineTo(174, 12); faceCtx.lineTo(154, 72); faceCtx.closePath(); faceCtx.fill();
+    faceCtx.fillStyle = '#facc15';
+    faceCtx.beginPath(); faceCtx.ellipse(94, 132, 14, 21, 0, 0, Math.PI * 2); faceCtx.fill();
+    faceCtx.beginPath(); faceCtx.ellipse(162, 132, 14, 21, 0, 0, Math.PI * 2); faceCtx.fill();
+    faceCtx.fillStyle = '#111827';
+    faceCtx.beginPath(); faceCtx.ellipse(94, 136, 4, 10, 0, 0, Math.PI * 2); faceCtx.fill();
+    faceCtx.beginPath(); faceCtx.ellipse(162, 136, 4, 10, 0, 0, Math.PI * 2); faceCtx.fill();
+    faceCtx.fillStyle = '#fb7185';
+    faceCtx.beginPath(); faceCtx.moveTo(118, 164); faceCtx.quadraticCurveTo(128, 154, 138, 164); faceCtx.quadraticCurveTo(128, 174, 118, 164); faceCtx.fill();
+    faceCtx.strokeStyle = '#d1d5db';
+    faceCtx.lineWidth = 5;
+    faceCtx.beginPath();
+    faceCtx.moveTo(128, 174); faceCtx.quadraticCurveTo(116, 193, 98, 184);
+    faceCtx.moveTo(128, 174); faceCtx.quadraticCurveTo(140, 193, 158, 184);
+    faceCtx.moveTo(74, 176); faceCtx.lineTo(24, 161);
+    faceCtx.moveTo(76, 192); faceCtx.lineTo(20, 196);
+    faceCtx.moveTo(182, 176); faceCtx.lineTo(232, 161);
+    faceCtx.moveTo(180, 192); faceCtx.lineTo(236, 196);
+    faceCtx.stroke();
+    const faceTexture = new THREE.CanvasTexture(faceCanvas);
+    faceTexture.colorSpace = THREE.SRGBColorSpace;
+    const catFace = new THREE.Mesh(
+      new THREE.CircleGeometry(0.205, 32),
+      new THREE.MeshBasicMaterial({ map: faceTexture, transparent: true, alphaTest: 0.05 })
+    );
+    catFace.position.set(0, 0.39, 0.348);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.02), eyeMat);
+    eyeL.position.set(-0.06, 0.29, 0.305);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.06;
+
+    catGroup.add(catBody, catHead, earL, earR, pawL, pawR, catTail, catFace);
+    catGroup.position.set(2.55, 2.86, 0.05);
+    catGroup.rotation.y = -0.45;
+    scene.add(catGroup);
+    let catJumpTimer = 0;
+
+    const keeper = new THREE.Group();
+    const kUniformMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
+    const kSkinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.78 });
+    const kHairMat = new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.9 });
+    const kApronMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.82 });
+
+    const kBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.62, 8, 16), kUniformMat);
+    kBody.scale.set(1, 1, 0.72);
+    kBody.position.y = 1.18;
+    const kApron = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.78, 18), kApronMat);
+    kApron.scale.z = 0.34;
+    kApron.position.set(0, 1.12, 0.31);
+    const kHead = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 18), kSkinMat);
+    kHead.scale.set(1, 1.08, 0.92);
+    kHead.position.y = 2.04;
+    const kHair = new THREE.Mesh(new THREE.SphereGeometry(0.37, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), kHairMat);
+    kHair.scale.set(1.04, 0.55, 1);
+    kHair.position.y = 2.34;
+    const kNose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), kSkinMat);
+    kNose.position.set(0, 2.02, 0.34);
+    const kEyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const kEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), kEyeMat);
+    kEyeL.position.set(-0.14, 2.08, 0.335);
+    kEyeL.scale.y = 1.35;
+    const kEyeR = kEyeL.clone();
+    kEyeR.position.x = 0.14;
+
+    const kHat = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.16, 20), kUniformMat);
+    kHat.position.y = 2.48;
+    const kHatTop = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 12), kUniformMat);
+    kHatTop.scale.y = 0.42;
+    kHatTop.position.y = 2.62;
+
+    const kArmR = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.48, 8, 12), kSkinMat);
+    kArmR.position.set(-0.5, 1.28, 0.2);
+    kArmR.rotation.z = -0.12;
+    const kArmL = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.48, 8, 12), kSkinMat);
+    kArmL.position.set(0.5, 1.28, 0.2);
+    kArmL.rotation.z = 0.12;
+    const kLegGeo = new THREE.CapsuleGeometry(0.13, 0.28, 8, 12);
+    const kLegMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.88 });
+    const kLegL = new THREE.Mesh(kLegGeo, kLegMat);
+    kLegL.position.set(-0.19, 0.39, 0);
+    const kLegR = kLegL.clone();
+    kLegR.position.x = 0.19;
+
+    keeper.add(kLegL, kLegR, kBody, kApron, kHead, kHair, kNose, kEyeL, kEyeR, kHat, kHatTop, kArmL, kArmR);
+    keeper.position.set(1.65, 0, -1.05);
+    scene.add(keeper);
+    let keeperIdleInteractionUntil = 0;
+
+    const busker = new THREE.Group();
+    const buskerSkinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.78 });
+    const buskerShirtMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.72 });
+    const buskerPantsMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
+    const buskerHairMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
+    const buskerBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.38, 8, 16), buskerShirtMat);
+    buskerBody.scale.set(1, 1, 0.72);
+    buskerBody.position.y = 0.84;
+    const buskerHead = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 16), buskerSkinMat);
+    buskerHead.scale.set(0.94, 1.02, 0.88);
+    buskerHead.position.y = 1.58;
+    const buskerHair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), buskerHairMat);
+    buskerHair.scale.set(0.98, 0.46, 0.94);
+    buskerHair.position.y = 1.86;
+
+    const buskerLegGeo = new THREE.CapsuleGeometry(0.12, 0.24, 6, 10);
+    const buskerLegL = new THREE.Mesh(buskerLegGeo, buskerPantsMat);
+    buskerLegL.position.set(-0.15, 0.24, 0);
+    const buskerLegR = buskerLegL.clone();
+    buskerLegR.position.x = 0.15;
+    const buskerArmGeo = new THREE.CapsuleGeometry(0.10, 0.44, 6, 10);
+    const buskerArmL = new THREE.Mesh(buskerArmGeo, buskerShirtMat);
+    buskerArmL.position.set(-0.42, 0.86, 0);
+    const buskerArmR = buskerArmL.clone();
+    buskerArmR.position.x = 0.42;
+
+    const guitarMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
+    const guitar = new THREE.Group();
+    const guitarBody = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), guitarMat);
+    guitarBody.scale.set(1.18, 0.82, 0.22);
+    const guitarNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 10), guitarMat);
+    guitarNeck.position.set(0.28, 0.32, 0);
+    guitarNeck.rotation.z = -0.78;
+    guitar.add(guitarBody, guitarNeck);
+    guitar.position.set(0.12, 0.78, 0.34);
+    guitar.rotation.z = 0.18;
+
+    busker.add(buskerLegL, buskerLegR, buskerBody, buskerArmL, buskerArmR, buskerHead, buskerHair, guitar);
+    busker.position.set(-6, 0, 2.85);
+    busker.visible = false;
+    scene.add(busker);
+    let buskerActive = false;
+
+    const steamPuffs = [];
+    const steamGeo = new THREE.SphereGeometry(0.11, 6, 6);
+    for (let i = 0; i < 5; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
+      const puff = new THREE.Mesh(steamGeo, mat);
+      puff.position.set(1.0, 1.4 + i * 0.22, -0.2);
+      scene.add(puff);
+      steamPuffs.push({ mesh: puff, mat, offset: i * 1.2 });
+    }
+
+    const fireflies = [];
+    const ffGeo = new THREE.SphereGeometry(0.045, 5, 5);
+    const ffMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+    for (let i = 0; i < 14; i++) {
+      const ff = new THREE.Mesh(ffGeo, ffMat);
+      ff.position.set((Math.random() - 0.5) * 9, 0.8 + Math.random() * 2.5, -Math.random() * 8);
+      scene.add(ff);
+      fireflies.push({ mesh: ff, baseX: ff.position.x, baseY: ff.position.y, phase: Math.random() * Math.PI * 2 });
+    }
+
+    const ZIGZAG_WAYPOINTS = [
+      { x:  0.85, z:  1.45 },
+      { x: -0.35, z:  1.65 },
+      { x: -1.55, z:  1.75 },
+      { x: -2.65, z:  1.30 },
+      { x: -2.05, z:  0.10 },
+      { x: -0.85, z: -1.05 },
+      { x:  0.25, z: -2.15 },
+      { x:  0.85, z: -3.20 },
+      { x: -0.25, z: -4.25 },
+      { x: -1.45, z: -5.20 },
+      { x: -2.45, z: -6.15 },
+      { x: -1.25, z: -7.25 }
+    ];
+
+    const padGeo = new THREE.CircleGeometry(0.3, 12);
+    ZIGZAG_WAYPOINTS.forEach((pt, idx) => {
+      const op = idx <= 3 ? 0.28 : Math.max(0.05, 0.28 - (idx - 3) * 0.03);
+      const padMat = new THREE.MeshBasicMaterial({ color: idx === 0 ? 0xfbbf24 : 0x94a3b8, transparent: true, opacity: op });
+      const pad = new THREE.Mesh(padGeo, padMat);
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(pt.x, 0.01, pt.z);
+      scene.add(pad);
+    });
+
+    function getZigZagSlot(index) {
+      if (index < ZIGZAG_WAYPOINTS.length) return ZIGZAG_WAYPOINTS[index];
+      const extra = index - (ZIGZAG_WAYPOINTS.length - 1);
+      return { x: -1.25 + extra * 1.15, z: -7.25 - extra * 1.15 };
+    }
+
+    function getSlotOpacity(index) {
+      if (index <= 3) return 1.0;
+      return Math.max(0.14, 1.0 - (index - 3) * 0.105);
+    }
+
+    function createLabelTexture(item, slotIndex) {
+      const showBubble = slotIndex === 0;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 340;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(2, 2);
+
+      if (showBubble) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(76, 14, 360, 56, 18);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(246, 70);
+        ctx.lineTo(266, 70);
+        ctx.lineTo(256, 82);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.font = '900 27px -apple-system, sans-serif';
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        const shortMsg = item.comment.length > 26 ? item.comment.slice(0, 26) + '...' : item.comment;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5;
+        ctx.strokeText(shortMsg, 256, 50);
+        ctx.fillText(shortMsg, 256, 50);
+      }
+
+      let badge = '';
+      if (item.isVip) badge = `👑 `;
+      else if (item.combo > 1) badge = `🔥x${item.combo} `;
+
+      const nameLabel = `${badge}@${item.displayName || item.username.slice(0, 14)}${item.isVip ? ` (${item.giftValue}🪙)` : ''}`;
+      ctx.font = '900 28px -apple-system, sans-serif';
+      const textWidth = Math.min(440, Math.max(190, ctx.measureText(nameLabel).width + 44));
+      const pillX = (512 - textWidth) / 2;
+      const pillY = 92;
+
+      ctx.fillStyle = item.isVip ? 'rgba(245, 158, 11, 0.95)' : 'rgba(239, 68, 68, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, textWidth, 48, 16);
+      ctx.fill();
+
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = item.isVip ? '#fef08a' : 'rgba(255, 255, 255, 0.55)';
+      ctx.stroke();
+
+      ctx.fillStyle = item.isVip ? '#111827' : '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = item.isVip ? 4 : 5;
+      ctx.strokeStyle = item.isVip ? '#fef08a' : '#111827';
+      ctx.strokeText(nameLabel, 256, pillY + 34);
+      ctx.fillText(nameLabel, 256, pillY + 33);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = textureAnisotropy;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const SHIRT_PALETTE = [0xfacc15, 0x3b82f6, 0x10b981, 0xec4899, 0x8b5cf6, 0xf97316];
+    const characterMeshes = new Map();
+
+    function spawnOrUpdateCharacter(item, slotIndex) {
+      const pos = getZigZagSlot(slotIndex);
+      const opacity = getSlotOpacity(slotIndex);
+      const showLabel = slotIndex < 3;
+      const signature = `${slotIndex === 0 ? 1 : 0}|${item.comment}|${item.combo}|${item.isVip}|${item.giftValue}|${item.hasAura}`;
+
+      const lookTarget = slotIndex === 0 ? { x: 1.65, z: -0.35 } : getZigZagSlot(slotIndex - 1);
+      const targetRotY = Math.atan2(lookTarget.x - pos.x, lookTarget.z - pos.z);
+
+      let entry = characterMeshes.get(item.id);
+      if (!entry) {
+        const group = new THREE.Group();
+        const shirtColor = item.isVip ? 0xfacc15 : SHIRT_PALETTE[item.username.length % SHIRT_PALETTE.length];
+
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, transparent: true, opacity });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x5c341d, transparent: true, opacity });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, transparent: true, opacity });
+        const collarMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, transparent: true, opacity });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x374151, transparent: true, opacity });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827, transparent: true, opacity });
+
+        const legGeo = new THREE.CapsuleGeometry(0.12, 0.24, 6, 10);
+        const legL = new THREE.Mesh(legGeo, pantsMat);
+        legL.position.set(-0.15, 0.24, 0);
+        const legR = new THREE.Mesh(legGeo, pantsMat);
+        legR.position.set(0.15, 0.24, 0);
+
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.38, 8, 16), shirtMat);
+        body.scale.set(1, 1, 0.72);
+        body.position.y = 0.84;
+
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.10, 16), collarMat);
+        collar.position.y = 1.24;
+
+        const armGeo = new THREE.CapsuleGeometry(0.10, 0.44, 6, 10);
+        const armL = new THREE.Mesh(armGeo, shirtMat);
+        armL.position.set(-0.42, 0.86, 0);
+        const armR = new THREE.Mesh(armGeo, shirtMat);
+        armR.position.set(0.42, 0.86, 0);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 16), skinMat);
+        head.scale.set(0.94, 1.02, 0.88);
+        head.position.y = 1.58;
+
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairMat);
+        hair.scale.set(0.98, 0.46, 0.94);
+        hair.position.y = 1.86;
+
+        const eyeGeo = new THREE.SphereGeometry(0.045, 10, 8);
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeL.position.set(-0.13, 1.58, 0.305);
+        eyeL.scale.set(1, 1.35, 0.45);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.13;
+
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9, transparent: true, opacity });
+        const shoeGeo = new THREE.CapsuleGeometry(0.12, 0.16, 5, 8);
+        const shoeL = new THREE.Mesh(shoeGeo, shoeMat);
+        shoeL.scale.set(1, 0.42, 1.25);
+        shoeL.position.set(-0.15, 0.07, 0.08);
+        const shoeR = shoeL.clone();
+        shoeR.position.x = 0.15;
+
+        const materials = [skinMat, hairMat, shirtMat, collarMat, pantsMat, eyeMat];
+        group.add(legL, legR, shoeL, shoeR, body, collar, armL, armR, head, hair, eyeL, eyeR);
+        materials.push(shoeMat);
+
+        if (item.isVip) {
+          const crownMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.45, transparent: true, opacity
+          });
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.28, 5), crownMat);
+          crown.position.y = 2.12;
+          group.add(crown);
+          materials.push(crownMat);
+        }
+
+        let auraRing = null;
+        if (item.hasAura) {
+          const auraMat = new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity });
+          auraRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 16), auraMat);
+          auraRing.rotation.x = -Math.PI / 2;
+          auraRing.position.y = 0.03;
+          group.add(auraRing);
+          materials.push(auraMat);
+        }
+
+        const tex = createLabelTexture(item, slotIndex);
+        const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity });
+        const sprite = new THREE.Sprite(spriteMat);
+        const scaleFactor = Math.max(0.78, 1.0 - slotIndex * 0.04);
+        sprite.scale.set(2.05 * scaleFactor, 0.68 * scaleFactor, 1);
+        sprite.position.y = item.isVip ? 2.62 : 2.44;
+        sprite.visible = showLabel;
+        group.add(sprite);
+        materials.push(spriteMat);
+
+        group.position.set(pos.x + 1.4, 0, pos.z - 2.0);
+        group.rotation.y = targetRotY;
+        scene.add(group);
+
+        entry = {
+          group, sprite, armL, armR, legL, legR, auraRing, materials,
+          targetX: pos.x, targetZ: pos.z, targetRotY,
+          targetOpacity: opacity, currentOpacity: 0.05,
+          lastSignature: signature
+        };
+        characterMeshes.set(item.id, entry);
+      } else {
+        entry.targetX = pos.x;
+        entry.targetZ = pos.z;
+        entry.targetRotY = targetRotY;
+        entry.targetOpacity = opacity;
+        entry.sprite.visible = showLabel;
+
+        const scaleFactor = Math.max(0.78, 1.0 - slotIndex * 0.04);
+        entry.sprite.scale.set(2.05 * scaleFactor, 0.68 * scaleFactor, 1);
+
+        if (showLabel && entry.lastSignature !== signature) {
+          entry.lastSignature = signature;
+          if (entry.sprite.material.map) entry.sprite.material.map.dispose();
+          entry.sprite.material.map = createLabelTexture(item, slotIndex);
+          entry.sprite.material.needsUpdate = true;
+        }
+      }
+    }
+
+    function disposeCharacter(id) {
+      const entry = characterMeshes.get(id);
+      if (!entry) return;
+      entry.group.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (obj.material.map) obj.material.map.dispose();
+          obj.material.dispose();
+        }
+      });
+      scene.remove(entry.group);
+      characterMeshes.delete(id);
+    }
+
+    const socket = io();
+    let visibleQueue = [];
+    let servingId = null;
+    let isCooking = false;
+    let toastTimer = null;
+
+    const gachaCard = document.getElementById('gacha-card');
+    const activeBanner = document.getElementById('active-banner');
+    const overtakeToast = document.getElementById('overtake-toast');
+    const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function showToast(text, isVip = false) {
+      overtakeToast.textContent = text;
+      overtakeToast.className = `overtake-toast show${isVip ? ' vip' : ''}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        overtakeToast.classList.remove('show');
+      }, 2800);
+    }
+
+    socket.on('remoteControl', (payload) => {
+      if (payload.action === 'setTts') {
+        ttsEnabled = Boolean(payload.enabled);
+        if (ttsEnabled) {
+          speakText('Suara TTS warkop aktif');
+        } else {
+          speechGen++;
+          ttsAudio.pause();
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+      } else if (payload.action === 'setSfx') {
+        sfxEnabled = Boolean(payload.enabled);
+        if (sfxEnabled) playSfx('ding');
+      } else if (payload.action === 'toast') {
+        showToast(payload.text || 'Aksi diterima');
+      }
+    });
+
+    socket.on('queueEvent', (ev) => {
+      if (ev.type === 'treatAll') {
+        playSfx('vip');
+        catJumpTimer = 1.2;
+        showToast(`👑 @${ev.username} (${ev.coins} Koin) MENTRAKTIR ${ev.count} ANTREAN!`, true);
+        speakText(`Wah, terima kasih ${cleanSpeechText(ev.username)} sudah mentraktir semua antrean! Pesanannya siap kami lanjutkan.`, 1.08, 'guard');
+      } else if (ev.type === 'vip') {
+        playSfx('vip');
+        catJumpTimer = 0.8;
+        showToast(`👑 @${ev.username} kirim ${ev.coins} koin (Total ${ev.totalCoins}) • #${ev.rank}`, true);
+        queueVipSpeech(ev.username, ev.coins ?? ev.giftValue);
+      } else if (ev.type === 'overtake') {
+        playSfx('overtake');
+        showToast(`⚡ @${ev.username} Combo x${ev.combo} menyalip ke #${ev.rank}!`, false);
+      } else if (ev.type === 'happyHour') {
+        playSfx('vip');
+        showToast(`🔥 HAPPY HOUR 30 DETIK! Masak 2x Cepat & 3x Rare/Legend!`, true);
+        speakText(`Happy hour aktif! Masak dua kali lebih cepat!`, 1.15, 'guard');
+      } else if (ev.type === 'busker') {
+        busker.position.set(-5.5, 0, 2.85);
+        busker.visible = true;
+        buskerActive = true;
+        startBuskerSong();
+        showToast(`🎸 Pengamen Malam lewat — lagu viral Indonesia remix! (+150 Progres Happy Hour)`, false);
+        speakText(`Pengamen lewat sambil mengalunkan remix lagu viral Indonesia.`, 1.08, 'guard');
+      }
+    });
+
+    let previousQueueCount = null;
+    let lastQueueActivityAt = Date.now();
+    let lastIdleInteractionAt = 0;
+    let idleInteractionStep = 0;
+    const idleGuardLines = [
+      'Warung lagi sepi nih. Santai dulu ya, kalau mau pesanan tinggal komentar. Saya tetap jaga.',
+      'Buat yang baru masuk, selamat datang di Warkop Malam. Mau kopi atau mie, tinggal tulis di komentar.',
+      'Antrian masih kosong. Penonton yang mau gabung, jangan malu-malu ya.',
+      'Sambil nunggu pesanan, jangan lupa istirahat dan tetap semangat. Saya lanjut jaga warung.'
+    ];
+
+    function triggerIdleGuardInteraction() {
+      const now = Date.now();
+      if (now - lastQueueActivityAt < 30_000) return;
+      if (now - lastIdleInteractionAt < 30_000) return;
+      if (visibleQueue.length > 0 || servingId) return;
+      lastIdleInteractionAt = now;
+      keeperIdleInteractionUntil = now + 4_500;
+      const line = idleGuardLines[idleInteractionStep % idleGuardLines.length];
+      idleInteractionStep++;
+      showToast(`🧑‍🍳 ${getRotatingGuardName()}: ${line}`, false);
+      speakText(line, 1.05, 'guard');
+    }
+
+    setInterval(triggerIdleGuardInteraction, 10_000);
+
+    socket.on('viewerJoined', ({ username, displayName } = {}) => {
+      const name = cleanSpeechText(displayName || username || 'penonton baru');
+      keeperIdleInteractionUntil = Date.now() + 4_000;
+      const line = `Halo ${name}, selamat datang. Silakan tulis pesanan kamu di komentar ya!`;
+      showToast(`👋 @${name} baru bergabung`, false);
+      speakText(line, 1.08, 'guard');
+    });
+
+    socket.on('queueSync', ({ version, total, max, servedCount, tapProgress, tapTarget, happyHourRemaining, topVips, jackpotWinners, visibleQueue: serverVisible }) => {
+      if (version) document.getElementById('app-version').textContent = version;
+      visibleQueue = serverVisible || [];
+      const queueCount = Number(total) || visibleQueue.length;
+      if (queueCount > 0 || previousQueueCount === null || previousQueueCount > 0) {
+        lastQueueActivityAt = Date.now();
+        if (previousQueueCount > 0 && queueCount === 0) lastIdleInteractionAt = 0;
+      }
+      previousQueueCount = queueCount;
+      if (Date.now() - lastQueueActivityAt >= 30_000 && queueCount === 0) {
+        triggerIdleGuardInteraction();
+      }
+      if (servingId) {
+        const activeCustomer = visibleQueue.find((item) => item.id === servingId);
+        if (activeCustomer) {
+          document.getElementById('banner-user').textContent =
+            `@${activeCustomer.username}${activeCustomer.isVip ? ` • 👑 ${activeCustomer.giftValue} Koin` : (activeCustomer.combo > 1 ? ` • 🔥 Combo x${activeCustomer.combo}` : '')}`;
+          document.getElementById('banner-comment').textContent = `"${activeCustomer.comment}"`;
+        }
+      }
+      document.getElementById('queue-count').textContent = `${total} / ${max}`;
+      document.getElementById('served-badge').textContent = `☕ ${servedCount || 0} Terjual`;
+
+      happyHourActive = (happyHourRemaining || 0) > 0;
+      const tapLabel = document.getElementById('tap-label');
+      const tapBonus = document.getElementById('tap-bonus');
+      const tapFill = document.getElementById('tap-fill');
+
+      if (happyHourActive) {
+        tapLabel.textContent = `🔥 HAPPY HOUR AKTIF!`;
+        tapBonus.textContent = `${happyHourRemaining}d`;
+        tapFill.style.width = `${Math.min(100, (happyHourRemaining / 30) * 100)}%`;
+        tapFill.classList.add('active');
+        stallLight.color.setHex(0x38bdf8);
+        stallLight.intensity = 48;
+      } else {
+        const pct = Math.min(100, Math.round(((tapProgress || 0) / (tapTarget || 500)) * 100));
+        tapLabel.textContent = `❤️ Tap: ${tapProgress || 0} / ${tapTarget || 500}`;
+        tapBonus.textContent = `${pct}%`;
+        tapFill.style.width = `${pct}%`;
+        tapFill.classList.remove('active');
+        stallLight.color.setHex(0xffb703);
+        stallLight.intensity = 30;
+      }
+
+      const podiumCard = document.getElementById('podium-card');
+      const podiumList = document.getElementById('podium-list');
+      if (topVips && topVips.length > 0) {
+        podiumCard.style.display = 'block';
+        const medals = ['🥇', '🥈', '🥉'];
+        const podiumKey = JSON.stringify(topVips);
+        if (podiumList.dataset.key !== podiumKey) {
+          podiumList.innerHTML = topVips.map((v, i) =>
+            `<div class="podium-item"><span>${medals[i]} @${v.username.slice(0, 10)}</span><span class="podium-coins">${v.coins}🪙</span></div>`
+          ).join('');
+          podiumList.dataset.key = podiumKey;
+        }
+      } else {
+        podiumCard.style.display = 'none';
+        delete podiumList.dataset.key;
+      }
+
+      const ticker = document.getElementById('jackpot-ticker');
+      if (jackpotWinners && jackpotWinners.length > 0) {
+        ticker.style.display = 'block';
+        const latest = jackpotWinners[0];
+        ticker.textContent = `💎 JACKPOT LEGEND: @${latest.username} dapat "${latest.item}"`;
+      } else {
+        ticker.style.display = 'none';
+      }
+
+      const activeIds = new Set(visibleQueue.map((i) => i.id));
+      for (const id of characterMeshes.keys()) {
+        if (!activeIds.has(id)) disposeCharacter(id);
+      }
+
+      visibleQueue.forEach((item, index) => spawnOrUpdateCharacter(item, index));
+
+      if (!servingId && visibleQueue.length > 0) {
+        serveNextCustomer(visibleQueue[0]);
+      }
+    });
+
+    async function serveNextCustomer(customer) {
+      servingId = customer.id;
+      isCooking = true;
+
+      const updateActiveBanner = (current) => {
+        document.getElementById('banner-user').textContent =
+          `@${current.username}${current.isVip ? ` • 👑 ${current.giftValue} Koin` : (current.combo > 1 ? ` • 🔥 Combo x${current.combo}` : '')}`;
+        document.getElementById('banner-comment').textContent = `"${current.comment}"`;
+      };
+
+      updateActiveBanner(customer);
+      activeBanner.classList.add('show');
+
+      await waitMs(300);
+      const latestCustomer = visibleQueue.find((item) => item.id === customer.id) || customer;
+      updateActiveBanner(latestCustomer);
+
+      const cleanName = cleanSpeechText(latestCustomer.displayName || latestCustomer.username);
+      const cleanMsg = cleanSpeechText(latestCustomer.comment);
+      let picked = pickMenuForCustomer(customer);
+      const minCookDelay = happyHourActive ? 1000 : 1400;
+
+      const commentSpeech = cleanMsg
+        ? speakText(`${cleanName}${latestCustomer.combo > 1 ? `, kombo ${latestCustomer.combo}` : ''} bilang: ${cleanMsg}`, 1.14, 'customer')
+        : Promise.resolve();
+      await commentSpeech;
+
+      let guardReply = '';
+      if (cleanMsg) {
+        try {
+          const guardController = new AbortController();
+          const guardTimeout = setTimeout(() => guardController.abort(), 9000);
+          const replyResponse = await fetch('/api/guard-reply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: cleanName, displayName: cleanName, comment: cleanMsg, guardName: getRotatingGuardName() }),
+            signal: guardController.signal
+          });
+          clearTimeout(guardTimeout);
+          const replyData = await replyResponse.json();
+          guardReply = cleanSpeechText(replyData?.reply);
+          if (String(replyData?.orderName || '').trim()) {
+            const aiRarity = String(replyData?.orderRarity || 'AI').toUpperCase();
+            const allowedAiRarities = ['COMMON', 'UNCOMMON', 'RARE', 'LEGEND', 'ZONK', 'VIP', 'CUSTOM', 'AI'];
+            picked = {
+              icon: String(replyData?.orderIcon || '🍽️').trim().slice(0, 8) || '🍽️',
+              name: String(replyData.orderName).trim().slice(0, 100),
+              rarity: allowedAiRarities.includes(aiRarity) ? aiRarity : 'AI'
+            };
+          }
+        } catch {
+          guardReply = `Maaf ${cleanName}, jawaban otomatis lagi lama. Saya ${getRotatingGuardName()}, penjaga warung—pesanan tetap saya siapkan.`;
+        }
+      }
+      if (guardReply) await speakText(guardReply, 1.08, 'guard');
+      await waitMs(minCookDelay);
+
+      if (servingId !== customer.id) return;
+
+      document.getElementById('gacha-icon').textContent = picked.icon;
+      const rarityEl = document.getElementById('gacha-rarity');
+      rarityEl.textContent = picked.rarity;
+      rarityEl.className = `gacha-rarity ${picked.rarity}`;
+      document.getElementById('gacha-menu').textContent = picked.name;
+      document.getElementById('gacha-user').textContent = `@${customer.username}`;
+
+      const isSpecial = customer.isVip || picked.rarity === 'LEGEND';
+      gachaCard.className = `gacha-card show${isSpecial ? ' vip' : ''}`;
+
+      const cleanMenu = cleanSpeechText(picked.name);
+      let orderSpeech;
+      if (picked.rarity === 'LEGEND') {
+        playSfx('legend');
+        playSfx('meow');
+        catJumpTimer = 1.4;
+        orderSpeech = speakText(`Wah, ${cleanName}, kamu dapet pesanan jackpot legend: ${cleanMenu}! Mantap, langsung saya hidangkan.`, 1.06, 'guard');
+      } else if (picked.rarity === 'ZONK') {
+        playSfx('ding');
+        orderSpeech = speakText(`Nah ${cleanName}, kali ini dapet ${cleanMenu}. Tetap semangat, pesanan sudah saya siapkan.`, 1.1, 'guard');
+      } else {
+        playSfx('ding');
+        orderSpeech = speakText(`Oke ${cleanName}, pesanan untuk kamu sudah siap: ${cleanMenu}. Silakan dinikmati!`, 1.08, 'guard');
+      }
+
+      await Promise.all([orderSpeech, waitMs(1300)]);
+      await waitMs(450);
+
+      if (servingId !== customer.id) return;
+
+      gachaCard.classList.remove('show');
+      activeBanner.classList.remove('show');
+      isCooking = false;
+      const finishedId = servingId;
+      servingId = null;
+      disposeCharacter(finishedId);
+      socket.emit('orderServed', {
+        id: finishedId,
+        gotLegend: picked.rarity === 'LEGEND',
+        itemName: picked.name
+      });
+    }
+
+    const clock = new THREE.Clock();
+    const renderInterval = obsMode ? 1000 / 30 : 1000 / 60;
+    let lastRenderAt = 0;
+    function animate(now = 0) {
+      requestAnimationFrame(animate);
+      if (document.hidden) return;
+      if (now - lastRenderAt < renderInterval) return;
+      lastRenderAt = now;
+      const dt = clock.getDelta();
+      const t = clock.getElapsedTime();
+
+      characterMeshes.forEach((entry) => {
+        const dx = entry.targetX - entry.group.position.x;
+        const dz = entry.targetZ - entry.group.position.z;
+        const dist = Math.hypot(dx, dz);
+
+        entry.group.position.x += dx * 0.12;
+        entry.group.position.z += dz * 0.12;
+
+        if (dist > 0.05) {
+          entry.group.position.y = Math.abs(Math.sin(t * 10)) * 0.06;
+          entry.armL.rotation.x = Math.sin(t * 10) * 0.45;
+          entry.armR.rotation.x = -Math.sin(t * 10) * 0.45;
+          entry.legL.rotation.x = -Math.sin(t * 10) * 0.45;
+          entry.legR.rotation.x = Math.sin(t * 10) * 0.45;
+        } else {
+          entry.group.position.y = Math.abs(Math.sin(t * 3 + entry.targetZ)) * 0.025;
+          entry.armL.rotation.x *= 0.85;
+          entry.armR.rotation.x *= 0.85;
+          entry.legL.rotation.x *= 0.85;
+          entry.legR.rotation.x *= 0.85;
+        }
+
+        let diff = entry.targetRotY - entry.group.rotation.y;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        entry.group.rotation.y += diff * 0.15;
+
+        if (entry.auraRing) {
+          entry.auraRing.rotation.z = t * 2.5;
+          entry.auraRing.scale.setScalar(1 + Math.sin(t * 5) * 0.08);
+        }
+
+        entry.currentOpacity += (entry.targetOpacity - entry.currentOpacity) * 0.1;
+        for (let i = 0; i < entry.materials.length; i++) {
+          entry.materials[i].opacity = entry.currentOpacity;
+        }
+      });
+
+      if (isCooking) {
+        const cookSpeed = happyHourActive ? 26 : 16;
+        kArmR.rotation.x = Math.sin(t * cookSpeed) * 0.65 - 0.5;
+        keeper.position.y = Math.abs(Math.sin(t * 10)) * 0.05;
+        steamPuffs.forEach((s) => {
+          const cycle = (t * 1.5 + s.offset) % 1;
+          s.mesh.position.y = 1.35 + cycle * 1.1;
+          s.mesh.scale.setScalar(0.6 + cycle * 0.9);
+          s.mat.opacity = (1 - cycle) * 0.45;
+        });
+      } else {
+        kArmR.rotation.x = 0;
+        keeper.position.y = 0;
+        steamPuffs.forEach((s) => { s.mat.opacity = 0; });
+      }
+
+      if (Date.now() < keeperIdleInteractionUntil) {
+        kHead.rotation.y = Math.sin(t * 2.4) * 0.24;
+        kHead.rotation.z = Math.sin(t * 1.8) * 0.035;
+        kArmR.rotation.x = -0.45 + Math.sin(t * 5.5) * 0.38;
+        kArmL.rotation.x = 0.05 + Math.sin(t * 4.8) * 0.12;
+        keeper.position.y = Math.abs(Math.sin(t * 4)) * 0.035;
+      } else if (!isCooking) {
+        kHead.rotation.y *= 0.88;
+        kHead.rotation.z *= 0.88;
+      }
+
+      eqBars.forEach((bar, i) => {
+        bar.scale.y = 0.4 + Math.abs(Math.sin(t * (7 + i * 2.3) + i)) * 1.1;
+      });
+
+      catTail.rotation.z = Math.sin(t * 4) * 0.35;
+      catGroup.position.x = 2.55 + Math.sin(t * 0.65) * 0.10;
+      catGroup.position.z = 0.05 + Math.cos(t * 0.65) * 0.06;
+      catHead.rotation.y = Math.sin(t * 1.3) * 0.16;
+      catHead.rotation.z = Math.sin(t * 2.1) * 0.035;
+      eyeL.scale.y = 0.35 + (Math.sin(t * 1.7) > 0.985 ? 0.65 : 0);
+      eyeR.scale.y = eyeL.scale.y;
+      if (catJumpTimer > 0) {
+        catJumpTimer -= dt;
+        catGroup.position.y = 2.86 + Math.abs(Math.sin(t * 14)) * 0.32;
+        catGroup.rotation.z = Math.sin(t * 16) * 0.09;
+      } else {
+        catGroup.position.y = 2.86;
+        catGroup.rotation.z *= 0.88;
+      }
+
+      if (buskerActive) {
+        busker.position.x += dt * 1.8;
+        busker.position.y = Math.abs(Math.sin(t * 9)) * 0.08;
+        buskerLegL.rotation.x = Math.sin(t * 9) * 0.42;
+        buskerLegR.rotation.x = -Math.sin(t * 9) * 0.42;
+        buskerArmL.rotation.x = -0.35 + Math.sin(t * 7) * 0.12;
+        buskerArmR.rotation.x = -0.65 + Math.sin(t * 9) * 0.18;
+        if (busker.position.x > 6.5) {
+          busker.visible = false;
+          buskerActive = false;
+          stopBuskerSong();
+        }
+      }
+
+      fireflies.forEach((f) => {
+        f.mesh.position.y = f.baseY + Math.sin(t * 1.8 + f.phase) * 0.25;
+        f.mesh.position.x = f.baseX + Math.cos(t * 1.2 + f.phase) * 0.3;
+      });
+
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        if (isPortraitNineSixteenth()) {
+          camera.fov = 64;
+          camera.position.set(0.35, 7.0, 16.0);
+        } else {
+          camera.fov = 46;
+          camera.position.set(0.35, 6.2, 11.4);
+        }
+        camera.lookAt(0.15, 0.9, -1.2);
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(getRenderPixelRatio());
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      }, 120);
+    });
+
+    socket.on('tiktokStatus', ({ connected, username, message }) => {
+      const pill = document.getElementById('status-pill');
+      const txt = document.getElementById('status-text');
+      if (connected) {
+        pill.className = 'status-pill online';
+        txt.textContent = `LIVE: @${username.toUpperCase()}`;
+      } else {
+        pill.className = 'status-pill';
+        txt.textContent = message || 'OFFLINE';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warkop Malam - Live TikTok</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --warm-glow: #ffb74d;
+      --glass: rgba(18, 16, 26, 0.8);
+      --border: rgba(255, 255, 255, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: #000; display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; overflow: hidden; color: #fff;
+    }
+
+    #stage {
+      width: 1080px; height: 1920px; position: relative;
+      background:
+        radial-gradient(circle at 65% 58%, rgba(255, 167, 38, 0.28), transparent 48%),
+        radial-gradient(circle at 20% 20%, rgba(79, 70, 229, 0.2), transparent 50%),
+        linear-gradient(180deg, #0b0d19 0%, #191529 58%, #0e0a12 100%);
+      overflow: hidden; transform-origin: center center;
+    }
+    #stage.hype { animation: discoBg 0.55s infinite alternate; }
+    @keyframes discoBg {
+      0% { filter: hue-rotate(0deg) saturate(1.4); }
+      100% { filter: hue-rotate(60deg) saturate(1.8); }
+    }
+
+    /* Header */
+    .top-bar {
+      position: absolute; top: 56px; left: 48px; right: 48px;
+      display: flex; justify-content: space-between; align-items: flex-start; z-index: 20;
+    }
+    .brand {
+      background: var(--glass); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); padding: 18px 26px; border-radius: 22px;
+    }
+    .brand h1 { font-size: 38px; color: var(--warm-glow); letter-spacing: 1px; }
+    .brand p { font-size: 21px; color: #ddd; margin-top: 4px; }
+    .queue-badge {
+      background: var(--glass); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); padding: 18px 24px; border-radius: 22px; text-align: right;
+    }
+    .queue-badge .label { font-size: 20px; color: #bbb; }
+    .queue-badge .count { font-size: 34px; font-weight: 800; color: #ffca28; }
+
+    /* Kartu Gacha */
+    .gacha-area {
+      position: absolute; top: 250px; left: 50%; transform: translateX(-50%);
+      width: 780px; text-align: center; z-index: 15;
+    }
+    .gacha-card {
+      background: var(--glass); backdrop-filter: blur(16px);
+      border: 3px solid var(--border); border-radius: 30px; padding: 34px 36px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+      transition: transform 0.35s cubic-bezier(.2,1.3,.4,1), border-color 0.3s;
+    }
+    .gacha-card.pop { transform: scale(1.06); }
+    .gacha-card.shaking {
+      animation: cardShake 0.25s infinite alternate;
+    }
+    @keyframes cardShake {
+      0% { transform: rotate(-1.5deg) scale(1.02); }
+      100% { transform: rotate(1.5deg) scale(1.02); }
+    }
+    .badge {
+      display: inline-block; padding: 8px 24px; border-radius: 99px;
+      font-size: 22px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px;
+    }
+    .menu-emoji { font-size: 100px; margin: 4px 0; display: block; }
+    .menu-name { font-size: 42px; font-weight: 800; margin-bottom: 6px; }
+    .buyer-name { font-size: 26px; color: #ffd54f; }
+
+    .rarity-zonk { border-color: #78909c; } .rarity-zonk .badge { background: #455a64; }
+    .rarity-common { border-color: #b0bec5; } .rarity-common .badge { background: #78909c; }
+    .rarity-rare { border-color: #29b6f6; box-shadow: 0 0 50px rgba(41,182,246,0.45); } .rarity-rare .badge { background: #0288d1; }
+    .rarity-epic { border-color: #ffd54f; box-shadow: 0 0 65px rgba(255,213,79,0.55); } .rarity-epic .badge { background: #f57c00; }
+    .rarity-legendary { border-color: #ff4081; box-shadow: 0 0 90px rgba(255,64,129,0.75); }
+    .rarity-legendary .badge { background: linear-gradient(90deg, #ff4081, #ffd54f); color: #111; }
+
+    /* ================== AREA WARKOP & ANTREAN ================== */
+    .scene { position: absolute; bottom: 425px; left: 0; width: 1080px; height: 780px; z-index: 8; }
+
+    .moon {
+      position: absolute; top: 10px; left: 90px; width: 90px; height: 90px;
+      border-radius: 50%; background: #fff3c4;
+      box-shadow: 0 0 60px rgba(255, 243, 196, 0.45); opacity: 0.9;
+    }
+    .moon::after {
+      content: ''; position: absolute; top: -8px; left: 22px; width: 82px; height: 82px;
+      border-radius: 50%; background: #141224;
+    }
+
+    .string-wire {
+      position: absolute; top: 82px; left: 0; right: 0; height: 3px;
+      background: rgba(255,255,255,0.2); z-index: 4;
+    }
+    .string-lights { position: absolute; top: 76px; left: 40px; right: 40px; display: flex; justify-content: space-around; z-index: 5; }
+    .bulb {
+      width: 22px; height: 22px; background: #ffe082; border-radius: 50%;
+      box-shadow: 0 0 38px 14px rgba(255, 193, 7, 0.6); animation: twinkle 2s infinite alternate;
+    }
+    .bulb:nth-child(even) { animation-delay: 1s; }
+    @keyframes twinkle { from { opacity: 0.7; } to { opacity: 1; } }
+
+    .ground {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 155px;
+      background: linear-gradient(180deg, #322a40 0%, #17131f 100%);
+      border-top: 6px solid #524568;
+    }
+
+    /* Gerobak Warkop */
+    .stall { position: absolute; right: 24px; bottom: 88px; width: 410px; height: 480px; z-index: 6; }
+    .stall-roof {
+      position: absolute; top: 0; left: -26px; right: -26px; height: 88px;
+      background: repeating-linear-gradient(90deg, #6d4c41 0px, #6d4c41 44px, #4e342e 44px, #4e342e 88px);
+      border-radius: 18px 18px 6px 6px; border: 4px solid #241714;
+      box-shadow: 0 18px 30px rgba(0,0,0,0.45);
+      display: flex; justify-content: center; align-items: center;
+      color: #ffe082; font-weight: 900; font-size: 27px; letter-spacing: 2px;
+      text-shadow: 0 3px 0 #2b1810;
+    }
+    .stall-interior {
+      position: absolute; top: 88px; left: 10px; right: 10px; height: 228px;
+      background: radial-gradient(circle at 50% 35%, #6e482f, #261910);
+      border-left: 16px solid #6d4c41; border-right: 16px solid #6d4c41; overflow: hidden;
+    }
+    .sachet-rack { position: absolute; top: 18px; left: 16px; display: flex; gap: 6px; }
+    .sachet { width: 24px; height: 34px; border-radius: 4px; border: 2px solid #1f1410; box-shadow: 0 4px 0 rgba(0,0,0,0.25); }
+
+    .vendor {
+      position: absolute; bottom: -8px; left: 54%; transform: translateX(-50%);
+      width: 120px; display: flex; flex-direction: column; align-items: center;
+      animation: bob 2.2s ease-in-out infinite;
+    }
+    .vendor-cap {
+      width: 78px; height: 22px; background: #263238; border: 4px solid #1a1210;
+      border-radius: 14px 14px 4px 4px; margin-bottom: -8px; z-index: 3;
+    }
+    .vendor-body {
+      width: 90px; height: 88px; background: #efebe9; border-radius: 14px 14px 0 0;
+      border: 4px solid #1a1210; position: relative; margin-top: -3px;
+    }
+    .vendor-apron {
+      position: absolute; bottom: 0; left: 18px; right: 18px; height: 68px;
+      background: #6d4c41; border-radius: 6px 6px 0 0; border: 3px solid #3e2723; border-bottom: none;
+    }
+
+    /* ===== Animasi Penjaga Warung Sedang Memasak / Menyiapkan Pesanan ===== */
+    .cooking-prop {
+      position: absolute;
+      top: 18px;
+      right: -38px;
+      font-size: 46px;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .vendor.cooking {
+      animation: vendorCook 0.35s ease-in-out infinite alternate !important;
+    }
+    @keyframes vendorCook {
+      0% { transform: translateX(-56%) translateY(0) rotate(-4deg); }
+      100% { transform: translateX(-44%) translateY(-8px) rotate(4deg); }
+    }
+    .vendor.cooking .cooking-prop {
+      opacity: 1;
+      transform: scale(1);
+      animation: stirPan 0.28s ease-in-out infinite alternate;
+    }
+    @keyframes stirPan {
+      0% { transform: rotate(-18deg) translateY(0); }
+      100% { transform: rotate(22deg) translateY(-10px); }
+    }
+
+    .counter-cup {
+      position: absolute; top: -30px; left: 58px; font-size: 38px; z-index: 9;
+      filter: drop-shadow(0 6px 4px rgba(0,0,0,0.35));
+    }
+    .steam {
+      position: absolute; top: -64px; left: 72px; width: 14px; height: 26px;
+      border-radius: 50%; background: rgba(255,255,255,0.45); filter: blur(4px);
+      animation: steamUp 2s infinite ease-out;
+    }
+    @keyframes steamUp {
+      0% { transform: translateY(10px) scale(0.7); opacity: 0.7; }
+      100% { transform: translateY(-28px) scale(1.6); opacity: 0; }
+    }
+    .stall.cooking .steam {
+      animation: steamFast 0.45s infinite ease-out !important;
+      width: 24px;
+      height: 44px;
+      background: rgba(255, 255, 255, 0.78);
+    }
+    @keyframes steamFast {
+      0% { transform: translateY(10px) scale(0.8); opacity: 0.9; }
+      100% { transform: translateY(-48px) scale(1.9); opacity: 0; }
+    }
+
+    .stall-counter {
+      position: absolute; bottom: 0; left: -12px; right: -12px; height: 168px;
+      background: linear-gradient(180deg, #a1887f 0%, #6d4c41 18%, #4e342e 100%);
+      border-radius: 12px; border: 4px solid #241714;
+      display: flex; justify-content: center; align-items: center;
+      box-shadow: 0 18px 36px rgba(0,0,0,0.55);
+    }
+    .stall-sign {
+      background: #3e2723; border: 2px solid #ffb74d; color: #ffe082;
+      padding: 10px 22px; border-radius: 12px; font-size: 22px; font-weight: 800; letter-spacing: 1px;
+    }
+
+    /* Tali pembatas */
+    .rope-bar {
+      position: absolute; left: 36px; bottom: 82px; width: 575px; height: 9px;
+      background: linear-gradient(180deg, #ef5350, #b71c1c);
+      border-radius: 99px; z-index: 12; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+    .post {
+      position: absolute; bottom: -36px; width: 16px; height: 98px;
+      background: linear-gradient(90deg, #78909c, #455a64);
+      border-radius: 6px; border: 2px solid #1c262b;
+    }
+
+    /* ================== KARAKTER 2.5D CHIBI / ROBLOX ================== */
+    .queue-line { position: absolute; left: 0; right: 0; bottom: 92px; height: 380px; z-index: 10; }
+    .char {
+      position: absolute; bottom: 0; width: 126px; display: flex; flex-direction: column; align-items: center;
+      transition: left 0.75s cubic-bezier(.25,.8,.25,1), opacity 0.4s ease;
+    }
+    .char-bubble {
+      background: #fff; color: #111; font-size: 18px; font-weight: 700; padding: 10px 14px;
+      border-radius: 16px; margin-bottom: 10px; max-width: 220px; text-align: center;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.45); border: 3px solid #231815;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;
+    }
+    .char-bubble::after {
+      content: ''; position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%);
+      border-width: 10px 10px 0; border-style: solid; border-color: #231815 transparent;
+    }
+    .char-tag {
+      background: rgba(15, 13, 21, 0.88); border: 1.5px solid rgba(255,255,255,0.3);
+      color: #fff; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 99px;
+      margin-bottom: 8px; max-width: 165px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .char.is-front .char-tag { background: #ffb74d; color: #111; border-color: #fff; }
+    .char.is-vip .char-tag { background: linear-gradient(90deg, #ff4081, #ffd54f); color: #111; border-color: #fff; }
+
+    .crown {
+      font-size: 28px; margin-bottom: -10px; z-index: 5;
+      filter: drop-shadow(0 0 10px #ffd54f); animation: floatCrown 1.6s ease-in-out infinite;
+    }
+    @keyframes floatCrown { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+    .char-figure {
+      position: relative; display: flex; flex-direction: column; align-items: center;
+      animation: bob 1.9s ease-in-out infinite; z-index: 2;
+    }
+    .char.is-vip .char-figure { filter: drop-shadow(0 0 16px rgba(255, 213, 79, 0.65)); }
+
+    .head-wrap { position: relative; width: 68px; height: 66px; z-index: 3; }
+    .hair {
+      position: absolute; top: -8px; left: -3px; right: -3px; height: 28px;
+      border: 4px solid #1a1210; border-radius: 16px 16px 6px 6px; z-index: 4;
+    }
+    .hair.cap { height: 22px; border-radius: 18px 18px 4px 4px; }
+    .hair.cap::after {
+      content: ''; position: absolute; bottom: -3px; right: -16px; width: 26px; height: 10px;
+      background: inherit; border: 4px solid #1a1210; border-radius: 0 10px 10px 0;
+    }
+    .head {
+      width: 68px; height: 64px; background: #f5c6a5;
+      border: 4px solid #1a1210; border-radius: 18px;
+      position: relative; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.09);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .eyes { display: flex; gap: 18px; margin-top: 10px; }
+    .eye {
+      width: 9px; height: 11px; background: #1a1210; border-radius: 50%;
+      position: relative; animation: blink 4s infinite;
+    }
+    .eye::after {
+      content: ''; position: absolute; top: 2px; left: 2px; width: 3px; height: 3px;
+      background: #fff; border-radius: 50%;
+    }
+    @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+    .blush-row { display: flex; gap: 30px; margin-top: -2px; }
+    .blush { width: 10px; height: 6px; background: rgba(255, 105, 135, 0.45); border-radius: 50%; }
+    .smile { width: 16px; height: 8px; border-bottom: 3.5px solid #1a1210; border-radius: 0 0 12px 12px; margin-top: 1px; }
+
+    .body-wrap { position: relative; display: flex; align-items: flex-start; margin-top: -4px; z-index: 2; }
+    .arm { width: 18px; height: 56px; border: 4px solid #1a1210; border-radius: 10px; position: relative; margin-top: 4px; }
+    .arm.left { margin-right: -4px; transform: rotate(8deg); }
+    .arm.right { margin-left: -4px; transform: rotate(-8deg); }
+    .arm::after {
+      content: ''; position: absolute; bottom: -2px; left: -1px; right: -1px; height: 14px;
+      background: #f5c6a5; border-radius: 0 0 8px 8px; border-top: 3px solid #1a1210;
+    }
+    .torso {
+      width: 68px; height: 72px; border: 4px solid #1a1210; border-radius: 12px;
+      position: relative; overflow: hidden; box-shadow: inset 0 -8px 0 rgba(0,0,0,0.16);
+    }
+    .torso-stripe {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 12px; height: 100%; background: rgba(255,255,255,0.22);
+    }
+    .legs { display: flex; gap: 6px; margin-top: -4px; z-index: 1; }
+    .leg { width: 28px; height: 48px; background: #263238; border: 4px solid #1a1210; border-radius: 6px; position: relative; }
+    .leg::after {
+      content: ''; position: absolute; bottom: -4px; left: -4px; right: -6px; height: 14px;
+      background: #eceff1; border: 3.5px solid #1a1210; border-radius: 6px 10px 6px 6px;
+    }
+    .shadow { width: 82px; height: 14px; background: rgba(0,0,0,0.45); border-radius: 50%; margin-top: 2px; filter: blur(2px); }
+
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+    /* Kotak Dialog (Komen Asli Penonton) */
+    .dialog-box {
+      position: absolute; bottom: 235px; left: 50%; transform: translateX(-50%);
+      width: 960px; background: rgba(15, 13, 21, 0.9); border: 2.5px solid rgba(255, 183, 77, 0.55);
+      border-radius: 26px; padding: 26px 34px; font-size: 30px; line-height: 1.4;
+      text-align: center; min-height: 128px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; z-index: 16;
+    }
+    .dialog-speaker {
+      font-size: 20px; color: #111; background: #ffca28; padding: 4px 16px;
+      border-radius: 99px; font-weight: 800; margin-bottom: 10px;
+    }
+
+    /* Panel Dev / Tes */
+    .dev-panel { position: fixed; bottom: 16px; left: 16px; display: flex; gap: 8px; z-index: 999; flex-wrap: wrap; }
+    .dev-panel button {
+      padding: 10px 14px; border: none; border-radius: 8px;
+      background: #ffca28; color: #111; font-weight: bold; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="top-bar">
+      <div class="brand">
+        <h1>☕ WARKOP MALAM</h1>
+        <p>Komen untuk antre • Gift = Fast Track VIP!</p>
+      </div>
+      <div class="queue-badge">
+        <div class="label">Antrean</div>
+        <div class="count"><span id="queueCount">0</span> org</div>
+      </div>
+    </div>
+
+    <div class="gacha-area">
+      <div class="gacha-card rarity-common" id="gachaCard">
+        <span class="badge" id="rarityBadge">SIAP MELAYANI</span>
+        <span class="menu-emoji" id="menuEmoji">☕</span>
+        <div class="menu-name" id="menuName">Menunggu Komentar...</div>
+        <div class="buyer-name" id="buyerName">Komen di TikTok untuk ikut antre</div>
+      </div>
+    </div>
+
+    <div class="scene">
+      <div class="moon"></div>
+      <div class="string-wire"></div>
+      <div class="string-lights">
+        <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+        <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+      </div>
+
+      <div class="queue-line" id="queueLine"></div>
+
+      <div class="rope-bar">
+        <div class="post" style="left: 0;"></div>
+        <div class="post" style="left: 185px;"></div>
+        <div class="post" style="left: 370px;"></div>
+        <div class="post" style="left: 555px;"></div>
+      </div>
+
+      <div class="stall" id="stall">
+        <div class="stall-roof">WARKOP SULTAN</div>
+        <div class="stall-interior">
+          <div class="sachet-rack">
+            <div class="sachet" style="background:#ef5350;"></div>
+            <div class="sachet" style="background:#ffca28;"></div>
+            <div class="sachet" style="background:#66bb6a;"></div>
+            <div class="sachet" style="background:#42a5f5;"></div>
+          </div>
+          <div class="vendor" id="vendor">
+            <div class="cooking-prop" id="cookingProp">🍳</div>
+            <div class="vendor-cap"></div>
+            <div class="head">
+              <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+              <div class="blush-row"><div class="blush"></div><div class="blush"></div></div>
+              <div class="smile"></div>
+            </div>
+            <div class="vendor-body"><div class="vendor-apron"></div></div>
+          </div>
+        </div>
+        <div class="stall-counter">
+          <div class="steam"></div>
+          <div class="counter-cup">☕</div>
+          <div class="stall-sign">ANTREAN MULAI SINI</div>
+        </div>
+      </div>
+
+      <div class="ground"></div>
+    </div>
+
+    <div class="dialog-box">
+      <div class="dialog-speaker" id="dialogSpeaker">KOMENTAR</div>
+      <div id="dialogText">"Komen di TikTok untuk masuk antrean!"</div>
+    </div>
+  </div>
+
+  <!-- Elemen audio tunggal agar autoplay setelah unlock selalu jalan -->
+  <audio id="ttsPlayer" preload="auto"></audio>
+
+  <!-- Tombol Tes & Audio -->
+  <div class="dev-panel">
+    <button onclick="unlockAudio()">🔊 Aktifkan Audio</button>
+    <button onclick="simulateOrder(false)">+ Komen Biasa</button>
+    <button onclick="simulateOrder(true)">👑 Simulasi Gift (VIP)</button>
+  </div>
+
+  <script>
+    function fitStage() {
+      const stage = document.getElementById('stage');
+      const scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+      stage.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+
+    // Helper jeda waktu (dalam milidetik)
+    const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Nyalakan / matikan animasi penjaga warung memasak
+    function setCooking(active) {
+      const vendor = document.getElementById('vendor');
+      const stall = document.getElementById('stall');
+      const prop = document.getElementById('cookingProp');
+      const card = document.getElementById('gachaCard');
+
+      if (active) {
+        const props = ['🍳', '🥄', '☕', '🔥'];
+        prop.textContent = props[Math.floor(Math.random() * props.length)];
+        vendor.classList.add('cooking');
+        stall.classList.add('cooking');
+        card.classList.add('shaking');
+      } else {
+        vendor.classList.remove('cooking');
+        stall.classList.remove('cooking');
+        card.classList.remove('shaking');
+      }
+    }
+
+    const MENU_POOL = [
+      // ZONK (15%)
+      { rarity: 'zonk', chance: 8, label: 'ZONK / AMPAS', emoji: '🫗', name: 'Air Putih Sisa Kemarin' },
+      { rarity: 'zonk', chance: 7, label: 'ZONK / AMPAS', emoji: '🧊', name: 'Es Batu Doang Tanpa Sirup' },
+
+      // COMMON (45%)
+      { rarity: 'common', chance: 20, label: 'COMMON', emoji: '☕', name: 'Kopi Anti Galau' },
+      { rarity: 'common', chance: 15, label: 'COMMON', emoji: '🍜', name: 'Mie Instan di Akhir Bulan' },
+      { rarity: 'common', chance: 10, label: 'COMMON', emoji: '🍞', name: 'Roti Tawar Pinggiran' },
+
+      // RARE (25%)
+      { rarity: 'rare', chance: 15, label: 'RARE', emoji: '🥚', name: 'Indomie Telor Setengah Matang' },
+      { rarity: 'rare', chance: 10, label: 'RARE', emoji: '🧋', name: 'Es Teh Manis Jumbo' },
+
+      // EPIC (12%)
+      { rarity: 'epic', chance: 7, label: 'EPIC', emoji: '🥑', name: 'Es Kopi Alpukat Oat Sultan' },
+      { rarity: 'epic', chance: 5, label: 'EPIC', emoji: '🍗', name: 'Nasi Goreng Spesial Tanpa Utang' },
+
+      // LEGENDARY (3%)
+      { rarity: 'legendary', chance: 3, label: 'LEGENDARY', emoji: '👑', name: 'Kopi Emas 24K + Traktir Semeja' }
+    ];
+
+    const SHIRT_COLORS = ['#e53935', '#1e88e5', '#43a047', '#8e24aa', '#fb8c00', '#00897b', '#3949ab'];
+    const HAIR_COLORS = ['#1e1b18', '#3e2723', '#5d4037', '#263238', '#4a148c', '#b71c1c'];
+    const SLOT_X = [505, 375, 245, 115, -15];
+
+    let queue = [];
+    let busy = false;
+    let idCounter = 1;
+    let audioEnabled = false;
+    let waitingForVipUser = null;
+    let waitingTimer = null;
+
+    const ttsPlayer = document.getElementById('ttsPlayer');
+
+    function rollGacha(isVip, isAutoTimeout = false, giftValue = 0) {
+      // Jika VIP tidak komen dalam 20 detik (auto-skip): 80% dapat LEGENDARY!
+      if (isVip && isAutoTimeout && Math.random() < 0.80) {
+        const legendaries = MENU_POOL.filter(m => m.rarity === 'legendary');
+        return legendaries[Math.floor(Math.random() * legendaries.length)];
+      }
+
+      // Bonus peluang berdasarkan total koin/giftValue
+      let minRoll = 0;
+      if (giftValue >= 100) minRoll = 88;
+      else if (giftValue >= 50) minRoll = 65;
+      else if (giftValue >= 10) minRoll = 35;
+      else if (isVip) minRoll = 15;
+
+      const r = Math.random() * (100 - minRoll) + minRoll;
+      let acc = 0;
+      for (const item of MENU_POOL) {
+        acc += item.chance;
+        if (r <= acc) return item;
+      }
+      return MENU_POOL[MENU_POOL.length - 1];
+    }
+
+    async function unlockAudio() {
+      audioEnabled = true;
+      await speak('Audio warkop aktif! Siap membacakan komentar.');
+    }
+
+    function speak(text) {
+      return new Promise(async (resolve) => {
+        if (!audioEnabled || !text) return resolve();
+        try {
+          const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+          });
+          if (!res.ok) return resolve();
+
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+
+          ttsPlayer.pause();
+          ttsPlayer.src = url;
+          ttsPlayer.onended = () => {
+            URL.revokeObjectURL(url);
+            resolve();
+          };
+          ttsPlayer.onerror = () => resolve();
+          await ttsPlayer.play();
+        } catch (err) {
+          console.warn('Gagal memutar audio TTS:', err);
+          resolve();
+        }
+      });
+    }
+
+    function renderCharacters() {
+      const line = document.getElementById('queueLine');
+      document.getElementById('queueCount').textContent = queue.length;
+      const visible = queue.slice(0, SLOT_X.length);
+      const activeIds = new Set(visible.map(u => String(u.id)));
+
+      Array.from(line.children).forEach(el => {
+        if (!activeIds.has(el.dataset.id)) {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 350);
+        }
+      });
+
+      visible.forEach((user, idx) => {
+        let el = line.querySelector(`[data-id="${user.id}"]`);
+        const isFront = idx === 0;
+
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'char';
+          el.dataset.id = user.id;
+          el.style.left = '-160px';
+          el.innerHTML = `
+            <div class="char-bubble" style="display:none;"></div>
+            <div class="char-tag">${user.isVip ? '👑 ' : ''}@${user.name}</div>
+            ${user.isVip ? '<div class="crown">👑</div>' : ''}
+            <div class="char-figure" style="animation-delay:${(user.id % 5) * 0.25}s">
+              <div class="head-wrap">
+                <div class="hair ${user.isCap ? 'cap' : ''}" style="background:${user.hairColor}"></div>
+                <div class="head">
+                  <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+                  <div class="blush-row"><div class="blush"></div><div class="blush"></div></div>
+                  <div class="smile"></div>
+                </div>
+              </div>
+              <div class="body-wrap">
+                <div class="arm left" style="background:${user.color}"></div>
+                <div class="torso" style="background:${user.color}">
+                  <div class="torso-stripe"></div>
+                </div>
+                <div class="arm right" style="background:${user.color}"></div>
+              </div>
+              <div class="legs">
+                <div class="leg"></div>
+                <div class="leg"></div>
+              </div>
+            </div>
+            <div class="shadow"></div>
+          `;
+          line.appendChild(el);
+          requestAnimationFrame(() => { el.style.left = SLOT_X[idx] + 'px'; });
+        } else {
+          el.style.left = SLOT_X[idx] + 'px';
+        }
+
+        el.classList.toggle('is-front', isFront);
+        el.classList.toggle('is-vip', user.isVip);
+        const bubble = el.querySelector('.char-bubble');
+        if (isFront) {
+          bubble.style.display = 'block';
+          bubble.textContent = user.isVip && waitingForVipUser && waitingForVipUser.id === user.id
+            ? 'Menunggu pesan...'
+            : user.comment;
+        } else {
+          bubble.style.display = 'none';
+        }
+      });
+    }
+
+    function addOrder(name, comment, isVip = false, giftName = 'Gift', giftValue = 0) {
+      const lowerName = name.toLowerCase();
+
+      // 1. Jika sedang MENUNGGU @username VIP ini berkomentar:
+      if (waitingForVipUser && lowerName === waitingForVipUser.name.toLowerCase() && !isVip) {
+        clearTimeout(waitingTimer);
+        const vipData = waitingForVipUser;
+        waitingForVipUser = null;
+        serveGacha(vipData, comment, false);
+        return;
+      }
+
+      // 2. CEK ANTI-DOBEL: Apakah username ini masih ada di dalam antrean?
+      const existingIdx = queue.findIndex(u => u.name.toLowerCase() === lowerName);
+      if (existingIdx !== -1) {
+        const existing = queue[existingIdx];
+
+        if (isVip) {
+          existing.isVip = true;
+          existing.giftValue = (existing.giftValue || 0) + (giftValue || 1);
+          existing.giftName = `${giftName} (Total ${existing.giftValue} koin)`;
+          existing.color = '#ffb300';
+          existing.comment = `Total ${existing.giftValue} koin!`;
+
+          sortWaitingQueue();
+          renderCharacters();
+        }
+        return;
+      }
+
+      // 3. Jika belum ada di antrean (atau sudah selesai gacha sebelumnya), buat entri baru
+      const entry = {
+        id: idCounter++,
+        name,
+        comment,
+        giftName,
+        isVip,
+        giftValue: isVip ? (giftValue || 1) : 0,
+        color: isVip ? '#ffb300' : SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)],
+        hairColor: HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)],
+        isCap: Math.random() > 0.55
+      };
+
+      queue.push(entry);
+      sortWaitingQueue();
+      renderCharacters();
+      if (!busy) processNext();
+    }
+
+    function sortWaitingQueue() {
+      if (queue.length <= 2) return;
+      const current = queue[0];
+      const waiting = queue.slice(1);
+      waiting.sort((a, b) => {
+        if (a.isVip !== b.isVip) return a.isVip ? -1 : 1;
+        return (b.giftValue || 0) - (a.giftValue || 0);
+      });
+      queue = [current, ...waiting];
+    }
+
+    async function processNext() {
+      if (queue.length === 0) { busy = false; return; }
+      busy = true;
+      const user = queue[0];
+
+      // 1. Jika di depan adalah VIP (dari Gift): "@username memberikan {gift}, silakan berikan pesan"
+      if (user.isVip) {
+        waitingForVipUser = user;
+        renderCharacters();
+
+        const giftText = user.giftName || 'Gift';
+        document.getElementById('rarityBadge').textContent = '👑 VIP • MENUNGGU PESAN';
+        document.getElementById('menuEmoji').textContent = '🎁';
+        document.getElementById('menuName').textContent = `Menunggu @${user.name}`;
+        document.getElementById('buyerName').textContent = `Memberikan ${giftText}`;
+        document.getElementById('dialogSpeaker').textContent = `@${user.name.toUpperCase()}`;
+        document.getElementById('dialogText').textContent = `"@${user.name} memberikan ${giftText}, silakan berikan pesan"`;
+
+        await speak(`${user.name} memberikan ${giftText}, silakan berikan pesan`);
+
+        waitingTimer = setTimeout(() => {
+          if (waitingForVipUser && waitingForVipUser.id === user.id) {
+            waitingForVipUser = null;
+            serveGacha(user, null, true);
+          }
+        }, 20000);
+        return;
+      }
+
+      serveGacha(user, user.comment, false);
+    }
+
+    async function serveGacha(user, actualComment, isAutoTimeout = false) {
+      const item = rollGacha(user.isVip, isAutoTimeout, user.giftValue || 0);
+
+      const frontEl = document.querySelector(`[data-id="${user.id}"] .char-bubble`);
+      const card = document.getElementById('gachaCard');
+
+      if (isAutoTimeout) {
+        if (frontEl) {
+          frontEl.style.display = 'block';
+          frontEl.textContent = 'Auto Gacha VIP!';
+        }
+
+        // Animasi memasak singkat sebelum hasil auto-gacha keluar
+        setCooking(true);
+        document.getElementById('rarityBadge').textContent = '👨‍🍳 MENYIAPKAN PESANAN...';
+        document.getElementById('menuEmoji').textContent = '🍳';
+        document.getElementById('menuName').textContent = 'Sedang diracik...';
+        document.getElementById('buyerName').textContent = `@${user.name}`;
+        await wait(1000);
+        setCooking(false);
+
+        card.className = `gacha-card rarity-${item.rarity} pop`;
+        setTimeout(() => card.classList.remove('pop'), 350);
+
+        document.getElementById('rarityBadge').textContent = `👑 VIP • ${item.label}`;
+        document.getElementById('menuEmoji').textContent = item.emoji;
+        document.getElementById('menuName').textContent = item.name;
+        document.getElementById('buyerName').textContent = `@${user.name}`;
+        document.getElementById('dialogSpeaker').textContent = `@${user.name.toUpperCase()}`;
+        document.getElementById('dialogText').textContent = `"@${user.name} mendapatkan ${item.name}"`;
+
+        await speak(`${user.name} mendapatkan ${item.name}`);
+      } else {
+        // 1. Tampilkan & bacakan KOMENTAR dulu
+        if (frontEl) {
+          frontEl.style.display = 'block';
+          frontEl.textContent = actualComment;
+        }
+        document.getElementById('dialogSpeaker').textContent = `@${user.name.toUpperCase()}`;
+        document.getElementById('dialogText').textContent = `"${actualComment}"`;
+        await speak(`${user.name} berkata ${actualComment}`);
+
+        // === MULAI ANIMASI MEMASAK / MENYIAPKAN PESANAN ===
+        setCooking(true);
+        document.getElementById('rarityBadge').textContent = '👨‍🍳 MENYIAPKAN PESANAN...';
+        document.getElementById('menuEmoji').textContent = '🍳';
+        document.getElementById('menuName').textContent = 'Sedang diracik...';
+        document.getElementById('buyerName').textContent = `@${user.name}`;
+
+        // Wait 2 detik sambil memasak
+        await wait(1000);
+
+        // === SELESAI MEMASAK ===
+        setCooking(false);
+
+        // 2. Tampilkan & bacakan HASIL GACHA
+        card.className = `gacha-card rarity-${item.rarity} pop`;
+        setTimeout(() => card.classList.remove('pop'), 350);
+
+        document.getElementById('rarityBadge').textContent = user.isVip
+          ? `👑 VIP • ${item.label}`
+          : item.label;
+        document.getElementById('menuEmoji').textContent = item.emoji;
+        document.getElementById('menuName').textContent = item.name;
+        document.getElementById('buyerName').textContent = `@${user.name}`;
+        document.getElementById('dialogText').textContent = `"@${user.name} mendapatkan ${item.name}"`;
+
+        await speak(`${user.name} mendapatkan ${item.name}`);
+      }
+
+      // 3. Wait 2 detik lalu lanjut antrean berikutnya
+      await wait(1000);
+      queue.shift();
+      renderCharacters();
+      processNext();
+    }
+
+    function triggerHype() {
+      const stage = document.getElementById('stage');
+      stage.classList.add('hype');
+      setTimeout(() => stage.classList.remove('hype'), 5000);
+    }
+
+    // Koneksi real-time dari server.js (TikTok Live)
+    const socket = io();
+    socket.on('order', (d) => addOrder(d.username, d.comment, d.isVip, d.giftName, d.giftValue || 0));
+    socket.on('hype', () => triggerHype());
+
+    // Simulasi lokal
+    const DUMMY_NAMES = ['bujang', 'budi_kopi', 'siti_ngantuk', 'raka_24', 'dina_malam', 'agus_begadang'];
+    const DUMMY_COMMENTS = [
+      'Bagus rambutnya',
+      'Lagi gabut nih malam ini',
+      'Mampir bentar bang, seru banget live nya!',
+      'Semoga besok gajian lancar',
+      'Halo semua yang lagi nonton!'
+    ];
+    function simulateOrder(isVip) {
+      const name = DUMMY_NAMES[Math.floor(Math.random() * DUMMY_NAMES.length)];
+      const randomComment = DUMMY_COMMENTS[Math.floor(Math.random() * DUMMY_COMMENTS.length)];
+      const dummyGift = 'Mawar';
+      addOrder(name, isVip ? `Kirim ${dummyGift}!` : randomComment, isVip, isVip ? dummyGift : '', isVip ? 1 : 0);
+    }
+  </script>
+</body>
+</html>
