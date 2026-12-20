@@ -188,6 +188,20 @@
     </div>
 
     <div class="card">
+      <div class="sec-title">🎵 Request Musik (komentar: !play judul)</div>
+      <div id="music-now" class="gift-result" style="color:#fde68a;margin:0 0 8px">Tidak ada lagu</div>
+      <div class="grid-2">
+        <button id="btn-music-skip" class="btn">⏭ Skip</button>
+        <button id="btn-music-toggle" class="btn btn-toggle on">🎵 Musik: ON</button>
+        <button id="btn-music-vol-dn" class="btn">🔉 Vol −</button>
+        <button id="btn-music-vol-up" class="btn">🔊 Vol +</button>
+        <button id="btn-music-test" class="btn">+ Tes Request</button>
+        <button id="btn-music-clear" class="btn btn-danger">🗑 Kosongkan</button>
+      </div>
+      <div id="music-queue" class="gift-result" style="color:rgba(255,255,255,.7)"></div>
+    </div>
+
+    <div class="card">
       <div class="sec-title">Antrean Saat Ini</div>
       <div id="queue-list" class="queue-preview">
         <div class="q-item"><span class="q-msg">Belum ada antrean...</span></div>
@@ -352,6 +366,24 @@
         giftTestButton.disabled = false;
       }, 500);
     };
+
+    let musicVol = 35;
+    const musicCtl = (action, value) => socket.emit('musicControl', { action, value });
+    socket.on('musicSync', (m) => {
+      musicVol = m.volume;
+      document.getElementById('music-now').textContent = m.now ? `▶ ${m.now.title} — @${m.now.by}` : 'Tidak ada lagu';
+      document.getElementById('music-queue').textContent = m.queue && m.queue.length
+        ? 'Antre: ' + m.queue.map((s, i) => `${i + 1}. ${s.title}`).join(' • ') : '';
+      const b = document.getElementById('btn-music-toggle');
+      b.classList.toggle('on', m.enabled);
+      b.textContent = m.enabled ? `🎵 Musik: ON (${m.volume}%)` : '🔇 Musik: OFF';
+    });
+    document.getElementById('btn-music-skip').onclick = () => musicCtl('skip');
+    document.getElementById('btn-music-toggle').onclick = () => musicCtl('toggle');
+    document.getElementById('btn-music-clear').onclick = () => musicCtl('clear');
+    document.getElementById('btn-music-test').onclick = () => musicCtl('simulate', 'lofi hip hop');
+    document.getElementById('btn-music-vol-dn').onclick = () => musicCtl('volume', musicVol - 10);
+    document.getElementById('btn-music-vol-up').onclick = () => musicCtl('volume', musicVol + 10);
 
     document.getElementById('btn-reset').onclick = () => {
       socket.emit('resetSession');

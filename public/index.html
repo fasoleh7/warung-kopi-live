@@ -288,10 +288,34 @@
       .active-banner .c { font-size: clamp(16px, 3.1vw, 30px) !important; }
       .jackpot-ticker { font-size: clamp(8px, 2.1vw, 14px) !important; }
     }
+
+    /* ===== PATCH v2.8: HD mobile + interaktif ===== */
+    #canvas-container { height: 100vh; height: 100dvh; }
+    #canvas-container canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; }
+    #canvas-container canvas:active { cursor: grabbing; }
+    .hud-top { top: calc(env(safe-area-inset-top, 0px) + 1.4vh); }
+    .hud-bottom { bottom: calc(env(safe-area-inset-bottom, 0px) + 1.8vh); }
+    .brand-title, .brand-sub, .guard-name-banner { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+    .orbit-hint {
+      position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 13vh); transform: translateX(-50%);
+      z-index: 12; padding: 8px 16px; border-radius: 999px; font-size: clamp(11px, 3vw, 16px); font-weight: 700; white-space: nowrap;
+      background: rgba(8, 13, 24, 0.82); border: 1px solid rgba(255,255,255,0.3); pointer-events: none;
+      transition: opacity .6s ease, transform .6s ease; animation: hintFloat 2.4s ease-in-out infinite;
+    }
+    .orbit-hint.hide { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    html.obs-mode .orbit-hint { display: none; }
+    @keyframes hintFloat { 50% { margin-bottom: 6px; } }
+    @media (orientation: portrait) {
+      .hud-top { top: calc(env(safe-area-inset-top, 0px) + 1.1vh) !important; }
+      .hud-bottom { bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5vh) !important; }
+      .brand-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .liquid-glass { background: rgba(13, 19, 32, 0.84) !important; }
+    }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
+  <div id="orbit-hint" class="orbit-hint">👆 Geser = putar • Cubit = zoom • Tap karakter</div>
 
   <div class="hud-top">
     <div class="brand-card liquid-glass">
@@ -351,6 +375,8 @@
     </div>
 
     <div id="jackpot-ticker" class="jackpot-ticker liquid-glass" style="display:none;"></div>
+    <div id="music-ticker" class="jackpot-ticker liquid-glass" style="display:none;"></div>
+    <div style="position:fixed;left:-9999px;top:0;width:200px;height:200px;" aria-hidden="true"><div id="yt-player"></div></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -769,7 +795,7 @@
 
     const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 65);
     const isPortraitNineSixteenth = () => window.innerHeight > window.innerWidth;
-    if (isPortraitNineSixteenth()) camera.fov = 64;
+    if (isPortraitNineSixteenth()) camera.fov = 54;
     camera.position.set(0.35, 6.2, 11.4);
     if (isPortraitNineSixteenth()) {
       camera.position.set(0.35, 7.0, 16.0);
@@ -785,29 +811,52 @@
     const getRenderPixelRatio = () => {
       const deviceRatio = window.devicePixelRatio || 1;
       if (obsMode) return Math.min(deviceRatio, 1);
-      if (requestedQuality === 'low') return Math.min(deviceRatio, 1.1);
-      if (isMobileDisplay) return Math.min(deviceRatio, 1.25);
-      return Math.min(deviceRatio, 1.75);
+      if (requestedQuality === 'high') return Math.min(deviceRatio, 3);
+      if (requestedQuality === 'low') return Math.min(deviceRatio, 1.6);
+      if (isMobileDisplay) return Math.min(deviceRatio, constrainedMobileGpu ? 2 : 2.5);
+      return Math.min(deviceRatio, 2);
     };
     const renderer = new THREE.WebGLRenderer({
-      antialias: !obsMode && !isMobileDisplay,
+      antialias: !obsMode,
       powerPreference: constrainedMobileGpu ? 'low-power' : 'high-performance'
     });
     renderer.setPixelRatio(getRenderPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.3;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = isMobileDisplay ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
     const textureAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-    scene.add(new THREE.AmbientLight(0xcbd5e1, 1.8));
-    scene.add(new THREE.HemisphereLight(0xe0ecff, 0x3a2d22, 1.55));
+    scene.add(new THREE.AmbientLight(0xcbd5e1, 1.4));
+    scene.add(new THREE.HemisphereLight(0xe0ecff, 0x3a2d22, 1.35));
     const stallLight = new THREE.PointLight(0xffb703, 30, 24);
     stallLight.position.set(1.65, 2.6, 0.2);
     scene.add(stallLight);
 
-    const dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.8);
+    const dirLight = new THREE.DirectionalLight(0xe2e8f0, 2.2);
     dirLight.position.set(6, 10, 7);
-    scene.add(dirLight);
+    dirLight.target.position.set(0, 0, -2);
+    dirLight.castShadow = true;
+    const shadowSize = (obsMode || constrainedMobileGpu) ? 1024 : 2048;
+    dirLight.shadow.mapSize.set(shadowSize, shadowSize);
+    Object.assign(dirLight.shadow.camera, { left: -9, right: 9, top: 10, bottom: -10, near: 1, far: 40 });
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.normalBias = 0.03;
+    scene.add(dirLight, dirLight.target);
+    const rimLight = new THREE.DirectionalLight(0x7aa2ff, 1.3);
+    rimLight.position.set(-5, 4, -9);
+    scene.add(rimLight);
+    function enableShadows(root) {
+      root.traverse((o) => {
+        if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+          o.castShadow = o !== ground;
+          o.receiveShadow = true;
+        }
+      });
+    }
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(55, 55),
@@ -839,6 +888,42 @@
     const pole2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 6.2, 8), poleMat);
     pole2.position.set(-3.9, 3.1, -4.8);
     scene.add(pole1, pole2);
+
+    // ===== Lampu jalan & lampu warung: bohlam emissive + glow, tetap terlihat di GPU mana pun =====
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = glowCanvas.height = 128;
+    {
+      const g = glowCanvas.getContext('2d');
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,236,170,1)');
+      gr.addColorStop(0.25, 'rgba(255,190,90,0.55)');
+      gr.addColorStop(1, 'rgba(255,150,40,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 128, 128);
+    }
+    const glowTex = new THREE.CanvasTexture(glowCanvas);
+    glowTex.colorSpace = THREE.SRGBColorSpace;
+    const lampGlows = [];
+    function addLamp(parent, x, y, z, size, withLight) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 12), new THREE.MeshBasicMaterial({ color: 0xfff1b8 }));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      glow.scale.setScalar(size);
+      bulb.position.set(x, y, z);
+      glow.position.set(x, y, z);
+      parent.add(bulb, glow);
+      if (withLight) {
+        const l = new THREE.PointLight(0xffc766, 14, 11);
+        l.position.set(x, y - 0.2, z);
+        parent.add(l);
+      }
+      lampGlows.push(glow);
+    }
+    [[3.9, -2.6], [-3.9, -4.8]].forEach(([x, z]) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), poleMat);
+      arm.position.set(x - Math.sign(x) * 0.22, 6.15, z);
+      scene.add(arm);
+      addLamp(scene, x - Math.sign(x) * 0.45, 6.05, z, 2.4, true);
+    });
 
     const benchGroup = new THREE.Group();
     const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: 0x92400e }));
@@ -934,6 +1019,15 @@
     stallGroup.add(counter, bannerMesh, roof, neonSign, pot, thermos, kerupukCan, galon, radioBox);
     stallGroup.position.set(1.65, 0, -0.35);
     scene.add(stallGroup);
+    addLamp(stallGroup, -0.85, 2.55, 0.6, 1.3, false);
+    addLamp(stallGroup, 0.85, 2.55, 0.6, 1.3, false);
+    const lightPool = new THREE.Mesh(
+      new THREE.CircleGeometry(3.2, 32),
+      new THREE.MeshBasicMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 })
+    );
+    lightPool.rotation.x = -Math.PI / 2;
+    lightPool.position.set(1.65, 0.02, 0.6);
+    scene.add(lightPool);
 
     const catGroup = new THREE.Group();
     const catMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
@@ -1065,6 +1159,28 @@
     kLegR.position.x = 0.19;
 
     keeper.add(kLegL, kLegR, kBody, kApron, kHead, kHair, kNose, kEyeL, kEyeR, kHat, kHatTop, kArmL, kArmR);
+    const kDarkMat = new THREE.MeshBasicMaterial({ color: 0x3b2412 });
+    const kWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const kShoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+    [-1, 1].forEach((s) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), kDarkMat);
+      brow.position.set(s * 0.14, 2.2, 0.31); brow.rotation.z = s * -0.14;
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), kSkinMat);
+      ear.position.set(s * 0.35, 2.03, 0);
+      const cheek = new THREE.Mesh(new THREE.CircleGeometry(0.06, 14), new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.45 }));
+      cheek.position.set(s * 0.21, 1.95, 0.3);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), kWhiteMat);
+      glint.position.set(s * 0.14 + 0.015, 2.11, 0.375);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), kSkinMat);
+      hand.position.y = -0.36;
+      (s < 0 ? kArmR : kArmL).add(hand);
+      const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), kShoeMat);
+      shoe.scale.set(1, 0.5, 1.4); shoe.position.set(s * 0.19, 0.06, 0.08);
+      keeper.add(brow, ear, cheek, glint, shoe);
+    });
+    const kSmile = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.016, 6, 14, Math.PI), kDarkMat);
+    kSmile.rotation.z = Math.PI; kSmile.position.set(0, 1.93, 0.32);
+    keeper.add(kSmile);
     keeper.position.set(1.65, 0, -1.05);
     scene.add(keeper);
     let keeperIdleInteractionUntil = 0;
@@ -1301,6 +1417,13 @@
         const materials = [skinMat, hairMat, shirtMat, collarMat, pantsMat, eyeMat];
         group.add(legL, legR, shoeL, shoeR, body, collar, armL, armR, head, hair, eyeL, eyeR);
         materials.push(shoeMat);
+        const faceDetailMat = new THREE.MeshBasicMaterial({ color: 0x7c2d12, transparent: true, opacity });
+        materials.push(faceDetailMat);
+        const smile = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 12, Math.PI), faceDetailMat);
+        smile.rotation.z = Math.PI; smile.position.set(0, 1.46, 0.29);
+        group.add(smile);
+        const handGeo = new THREE.SphereGeometry(0.105, 10, 8);
+        [armL, armR].forEach((a) => { const h = new THREE.Mesh(handGeo, skinMat); h.position.y = -0.33; a.add(h); });
 
         if (item.isVip) {
           const crownMat = new THREE.MeshStandardMaterial({
@@ -1332,6 +1455,7 @@
         group.add(sprite);
         materials.push(spriteMat);
 
+        enableShadows(group);
         group.position.set(pos.x + 1.4, 0, pos.z - 2.0);
         group.rotation.y = targetRotY;
         scene.add(group);
@@ -1339,7 +1463,7 @@
         entry = {
           group, sprite, armL, armR, legL, legR, auraRing, materials,
           targetX: pos.x, targetZ: pos.z, targetRotY,
-          targetOpacity: opacity, currentOpacity: 0.05,
+          targetOpacity: opacity, currentOpacity: 0.05, hop: 0,
           lastSignature: signature
         };
         characterMeshes.set(item.id, entry);
@@ -1661,8 +1785,149 @@
       });
     }
 
+    enableShadows(scene);
+
+    // ===== Request musik: komentar "!play judul" (pakai ?nomusic untuk mematikan suara di halaman ini) =====
+    const musicMuted = new URLSearchParams(location.search).has('nomusic');
+    const musicTicker = document.getElementById('music-ticker');
+    let music = { enabled: true, volume: 35, now: null, queue: [], total: 0 };
+    let ytPlayer = null, ytReady = false, loadedUid = null;
+
+    function renderMusicTicker() {
+      if (!music.enabled || !music.now) { musicTicker.style.display = 'none'; return; }
+      musicTicker.style.display = 'block';
+      musicTicker.textContent = `🎵 ${music.now.title} • @${music.now.by}${music.total ? ` • +${music.total} antre` : ''}`;
+    }
+    function applyMusic() {
+      renderMusicTicker();
+      if (musicMuted || !ytReady) return;
+      ytPlayer.setVolume(music.volume);
+      if (!music.now) { ytPlayer.stopVideo(); loadedUid = null; return; }
+      if (loadedUid !== music.now.uid) { loadedUid = music.now.uid; ytPlayer.loadVideoById(music.now.videoId); }
+    }
+    window.onYouTubeIframeAPIReady = () => {
+      ytPlayer = new YT.Player('yt-player', {
+        width: 200, height: 200,
+        playerVars: { autoplay: 1, playsinline: 1, controls: 0 },
+        events: {
+          onReady() { ytReady = true; applyMusic(); },
+          onStateChange(e) {
+            if (e.data === YT.PlayerState.ENDED && music.now) socket.emit('musicEnded', { uid: music.now.uid });
+          },
+          onError() {
+            if (!music.now) return;
+            showToast('🎵 Lagu tidak bisa diputar, lanjut berikutnya');
+            socket.emit('musicEnded', { uid: music.now.uid });
+          },
+          onAutoplayBlocked() { showToast('🔊 Tap layar sekali untuk mengaktifkan musik'); }
+        }
+      });
+    }
+    if (!musicMuted) {
+      const ytTag = document.createElement('script');
+      ytTag.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(ytTag);
+    }
+    socket.on('musicSync', (m) => { music = m; applyMusic(); });
+    document.addEventListener('pointerdown', () => {
+      if (ytReady && !musicMuted && music.now && ytPlayer.getPlayerState() !== 1) ytPlayer.playVideo();
+    });
+
+    // ===== Kamera interaktif: geser = putar, cubit/scroll = zoom, tap karakter = reaksi =====
+    const camTarget = new THREE.Vector3(0.15, 0.9, -1.2);
+    const rig = { yaw: 0, pitch: 0, zoom: 1, tYaw: 0, tPitch: 0, tZoom: 1, lastDrag: 0 };
+    const clampN = THREE.MathUtils.clamp;
+    const camHome = () => isPortraitNineSixteenth() ? new THREE.Vector3(0.35, 6.6, 15.4) : new THREE.Vector3(0.35, 6.2, 11.4);
+    const _off = new THREE.Vector3(), _sph = new THREE.Spherical();
+    camera.fov = isPortraitNineSixteenth() ? 54 : 46;
+    camera.updateProjectionMatrix();
+    function updateCameraRig() {
+      if (!pointers.size && Date.now() - rig.lastDrag > 5000) { rig.tYaw = 0; rig.tPitch = 0; rig.tZoom = 1; }
+      rig.yaw += (rig.tYaw - rig.yaw) * 0.12;
+      rig.pitch += (rig.tPitch - rig.pitch) * 0.12;
+      rig.zoom += (rig.tZoom - rig.zoom) * 0.12;
+      _sph.setFromVector3(_off.copy(camHome()).sub(camTarget));
+      _sph.theta += rig.yaw;
+      _sph.phi = clampN(_sph.phi + rig.pitch, 0.5, 1.45);
+      _sph.radius *= rig.zoom;
+      camera.position.copy(camTarget).add(_off.setFromSpherical(_sph));
+      camera.lookAt(camTarget);
+    }
+
+    const pointers = new Map();
+    let keeperPop = 0, tapMoved = 0, tapStart = 0, lastTapAt = 0;
+    const canvasEl = renderer.domElement;
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    const pinchDist = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+
+    function handleTap(e) {
+      const r = canvasEl.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const targets = [keeper, catGroup, ...[...characterMeshes.values()].map((c) => c.group)];
+      const hit = ray.intersectObjects(targets, true)[0];
+      if (!hit) {
+        if (Date.now() - lastTapAt < 320) { rig.tYaw = 0; rig.tPitch = 0; rig.tZoom = 1; }
+        lastTapAt = Date.now();
+        return;
+      }
+      let o = hit.object;
+      while (o && !targets.includes(o)) o = o.parent;
+      if (o === keeper) {
+        keeperIdleInteractionUntil = Date.now() + 2500;
+        keeperPop = 0.6;
+        playSfx('ding');
+        showToast(`🧑‍🍳 ${getRotatingGuardName()}: Halo! Mau pesan apa?`);
+      } else if (o === catGroup) {
+        catJumpTimer = 0.9;
+        playSfx('meow');
+        showToast('🐈 Meow~ jangan ganggu, lagi jagain warung!');
+      } else {
+        for (const c of characterMeshes.values()) if (c.group === o) { c.hop = 0.6; break; }
+        playSfx('ding');
+      }
+    }
+
+    if (!obsMode) {
+      canvasEl.addEventListener('pointerdown', (e) => {
+        canvasEl.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        tapMoved = 0; tapStart = performance.now(); rig.lastDrag = Date.now();
+        document.getElementById('orbit-hint')?.classList.add('hide');
+      });
+      canvasEl.addEventListener('pointermove', (e) => {
+        const p = pointers.get(e.pointerId);
+        if (!p) return;
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        const before = pointers.size === 2 ? pinchDist() : 0;
+        p.x = e.clientX; p.y = e.clientY;
+        tapMoved += Math.abs(dx) + Math.abs(dy);
+        rig.lastDrag = Date.now();
+        if (pointers.size === 2) {
+          const now = pinchDist();
+          if (before && now) rig.tZoom = clampN(rig.tZoom * before / now, 0.6, 1.3);
+        } else {
+          rig.tYaw = clampN(rig.tYaw - dx * 0.005, -0.9, 0.9);
+          rig.tPitch = clampN(rig.tPitch - dy * 0.004, -0.25, 0.3);
+        }
+      });
+      const endPointer = (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.delete(e.pointerId);
+        if (e.type === 'pointerup' && tapMoved < 8 && performance.now() - tapStart < 350) handleTap(e);
+      };
+      canvasEl.addEventListener('pointerup', endPointer);
+      canvasEl.addEventListener('pointercancel', endPointer);
+      canvasEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        rig.tZoom = clampN(rig.tZoom * (1 + e.deltaY * 0.001), 0.6, 1.3);
+        rig.lastDrag = Date.now();
+      }, { passive: false });
+      setTimeout(() => document.getElementById('orbit-hint')?.classList.add('hide'), 8000);
+    }
+
     const clock = new THREE.Clock();
-    const renderInterval = obsMode ? 1000 / 30 : 1000 / 60;
+    const renderInterval = obsMode ? 1000 / 30 : 1000 / 62;
     let lastRenderAt = 0;
     function animate(now = 0) {
       requestAnimationFrame(animate);
@@ -1698,6 +1963,12 @@
         while (diff < -Math.PI) diff += Math.PI * 2;
         while (diff > Math.PI) diff -= Math.PI * 2;
         entry.group.rotation.y += diff * 0.15;
+
+        if (entry.hop > 0) {
+          entry.hop -= dt;
+          entry.group.position.y += Math.sin(((0.6 - entry.hop) / 0.6) * Math.PI) * 0.45;
+          entry.armR.rotation.x = -2.4 + Math.sin(t * 18) * 0.3;
+        }
 
         if (entry.auraRing) {
           entry.auraRing.rotation.z = t * 2.5;
@@ -1736,6 +2007,13 @@
         kHead.rotation.y *= 0.88;
         kHead.rotation.z *= 0.88;
       }
+
+      if (keeperPop > 0) {
+        keeperPop -= dt;
+        keeper.position.y += Math.sin((keeperPop / 0.6) * Math.PI) * 0.22;
+      }
+      kBody.scale.y = 1 + Math.sin(t * 2) * 0.012;
+      kHead.position.y = 2.04 + Math.sin(t * 2 + 0.4) * 0.008;
 
       eqBars.forEach((bar, i) => {
         bar.scale.y = 0.4 + Math.abs(Math.sin(t * (7 + i * 2.3) + i)) * 1.1;
@@ -1776,6 +2054,8 @@
         f.mesh.position.x = f.baseX + Math.cos(t * 1.2 + f.phase) * 0.3;
       });
 
+      lampGlows.forEach((g, i) => { g.material.opacity = 0.88 + Math.sin(t * 3 + i * 2) * 0.08; });
+      updateCameraRig();
       renderer.render(scene, camera);
     }
     requestAnimationFrame(animate);
@@ -1785,14 +2065,7 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         camera.aspect = window.innerWidth / window.innerHeight;
-        if (isPortraitNineSixteenth()) {
-          camera.fov = 64;
-          camera.position.set(0.35, 7.0, 16.0);
-        } else {
-          camera.fov = 46;
-          camera.position.set(0.35, 6.2, 11.4);
-        }
-        camera.lookAt(0.15, 0.9, -1.2);
+        camera.fov = isPortraitNineSixteenth() ? 54 : 46;
         camera.updateProjectionMatrix();
         renderer.setPixelRatio(getRenderPixelRatio());
         renderer.setSize(window.innerWidth, window.innerHeight, false);
