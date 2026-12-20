@@ -331,7 +331,9 @@
   </script>
   <script type="module">
     import { GLTFLoader } from "./vendor/GLTFLoader.js";
+    import { MeshoptDecoder } from "./vendor/meshopt_decoder.module.js";
     window.GLTFLoader = GLTFLoader;
+    window.MeshoptDecoder = MeshoptDecoder;
     window.dispatchEvent(new Event("gltfloaderready"));
   </script>
 </head>
@@ -430,7 +432,9 @@
     async function loadGLB(path, targetHeight) {
       await gltfLoaderReady;
       return new Promise((resolve, reject) => {
-        new window.GLTFLoader().load(path, (gltf) => {
+        const loader = new window.GLTFLoader();
+        if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
+        loader.load(path, (gltf) => {
           normalizeLoadedModel(gltf.scene, targetHeight);
           resolve(gltf);
         }, undefined, reject);
