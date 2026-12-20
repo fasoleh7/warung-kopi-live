@@ -911,8 +911,8 @@ app.get('/api/tts', async (req, res) => {
 });
 
 // ===== Request musik: "!play judul" =====
-let ytSearch = null;
-try { ytSearch = require('yt-search'); } catch { console.warn('[MUSIK] Paket belum ada. Jalankan: npm i yt-search'); }
+let youtubeSearchApi = null;
+try { youtubeSearchApi = require('youtube-search-api'); } catch { console.warn('[MUSIK] Paket belum ada. Jalankan: npm i youtube-search-api'); }
 const MUSIC_MAX_QUEUE = 15;
 const MUSIC_PER_USER = 2;
 const MUSIC_MAX_SECONDS = 420;
@@ -921,6 +921,16 @@ let musicVolume = 35;
 let musicNow = null;
 let musicQueue = [];
 const musicPendingRequests = new Map();
+
+function parseYouTubeLength(length) {
+  const text = String(length?.simpleText || length || '').trim();
+  if (!text) return 0;
+  const parts = text.split(/[:.]/).map((part) => Number(part));
+  if (parts.some((part) => !Number.isFinite(part))) return 0;
+  if (parts.length === 2) return (parts[0] * 60) + parts[1];
+  if (parts.length === 3) return (parts[0] * 3600) + (parts[1] * 60) + parts[2];
+  return 0;
+}
 
 function musicState() {
   return { enabled: musicEnabled, volume: musicVolume, now: musicNow, queue: musicQueue.slice(0, 8), total: musicQueue.length };
@@ -934,7 +944,7 @@ function playNextSong() {
 async function requestSong(user, display, query) {
   query = String(query || '').trim().slice(0, 80);
   if (!query || !musicEnabled) return;
-  if (!ytSearch) { musicToast('🎵 Fitur musik belum aktif (npm i yt-search)'); return; }
+  if (!youtubeSearchApi) { musicToast('🎵 Fitur musik belum aktif (npm i youtube-search-api)'); return; }
   if (musicQueue.length >= MUSIC_MAX_QUEUE) { musicToast('🎵 Antrean musik penuh, coba lagi nanti'); return; }
   const pendingCount = musicPendingRequests.get(user) || 0;
   if (musicQueue.filter((song) => song.user === user).length + pendingCount >= MUSIC_PER_USER) {
@@ -943,16 +953,20 @@ async function requestSong(user, display, query) {
   }
   musicPendingRequests.set(user, pendingCount + 1);
   try {
-    const result = await ytSearch(query);
-    const video = (result.videos || []).find((v) => v.seconds > 0 && v.seconds <= MUSIC_MAX_SECONDS);
+    const result = await youtubeSearchApi.GetListByKeyword(query, false, 10, [{ type: 'video' }]);
+    const video = (result.items || []).find((item) => {
+      if (item.type !== 'video' || item.isLive) return false;
+      const seconds = parseYouTubeLength(item.length);
+      return seconds > 0 && seconds <= MUSIC_MAX_SECONDS;
+    });
     if (!video) { musicToast(`🎵 Lagu "${query.slice(0, 30)}" tidak ketemu / terlalu panjang`); return; }
     musicQueue.push({
       uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      videoId: video.videoId,
+      videoId: video.id,
       title: String(video.title).slice(0, 70),
       user,
       by: display || user,
-      seconds: video.seconds
+      seconds: parseYouTubeLength(video.length)
     });
     musicToast(`🎵 @${user} request: ${String(video.title).slice(0, 40)}`);
     if (!musicNow) playNextSong(); else syncMusic();

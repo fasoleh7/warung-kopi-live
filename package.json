@@ -17,7 +17,7 @@
     "socket.io": "^4.8.4",
     "tiktok-live-connector": "^2.6.0",
     "youtube-chat": "^2.2.0",
-    "yt-search": "^2.13.1"
+    "youtube-search-api": "^2.0.1"
   },
   "allowScripts": {
     "msedge-tts": false
